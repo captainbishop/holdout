@@ -97,8 +97,9 @@ def read_answers(folder: Path, task: tasks.Task) -> list[Answer]:
 
 def cmd_serve(args) -> int:
     store = Store(args.db, lease=args.lease)
-    web = server.make(store, args.host, args.port, os.environ.get("HOLDOUT_TOKEN"))
-    print(f"Listening on http://{args.host}:{web.server_port}", flush=True)
+    web = server.make(
+        store, args.host, args.port, os.environ.get("HOLDOUT_TOKEN"), cert=args.cert, key=args.key, plain_http=args.plain_http)
+    print(f"Listening on {'https' if args.cert else 'http'}://{args.host}:{web.server_port}", flush=True)
     try:
         web.serve_forever()
     finally:
@@ -195,6 +196,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--port", type=int, default=8700)
     p.add_argument("--db", default="holdout.db")
     p.add_argument("--lease", type=float, default=15, help="seconds before a silent worker loses its job")
+    p.add_argument("--cert", help="certificate file for HTTPS")
+    p.add_argument("--key", help="private key file for HTTPS")
+    p.add_argument("--plain-http", action="store_true", help="let other machines connect without HTTPS")
     p = add("worker", cmd_worker, "run jobs from the queue")
     p.add_argument("suite")
     p.add_argument("--slots", type=int, default=os.cpu_count() or 1, help="jobs to run at once")

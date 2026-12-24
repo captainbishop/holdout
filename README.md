@@ -73,7 +73,7 @@ To grade files you already have, put them in a folder, name each one after its t
 
 ```mermaid
 flowchart LR
-  CLI["holdout run / gate"] -->|HTTP| S["Server<br/>queue, results and logs<br/>in SQLite"]
+  CLI["holdout run / gate"] -->|HTTPS| S["Server<br/>queue, results and logs<br/>in SQLite"]
   W1["Worker"] -->|claim, renew, finish| S
   W2["Worker on another machine"] -->|claim, renew, finish| S
   W1 --> C1["Sealed container per attempt"]
@@ -138,10 +138,10 @@ Holdout refuses a task that needs something it doesn't have, such as a GPU, an M
 
 ```bash
 export HOLDOUT_TOKEN=$(openssl rand -hex 32)
-holdout serve --host 0.0.0.0
+holdout serve --host 0.0.0.0 --cert cert.pem --key key.pem
 ```
 
-On each worker, set `HOLDOUT_URL` to the server's address and `HOLDOUT_TOKEN` to the same token, and keep a copy of the suite. The API is plain HTTP, so put HTTPS in front of it on any network you don't control.
+On each worker, set `HOLDOUT_URL` to the server's address and `HOLDOUT_TOKEN` to the same token, and keep a copy of the suite. If your certificate is self-signed, set `HOLDOUT_CA` to its file.
 
 One server keeps everything in a SQLite file, and workers wait if it restarts.
 

@@ -6,6 +6,7 @@ import hmac
 import json
 import logging
 import re
+import ssl
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
@@ -53,9 +54,14 @@ def routes(store: Store) -> list:
     ]
 
 
-def make(store: Store, host: str, port: int, token: str | None) -> ThreadingHTTPServer:
+def make(
+    store: Store, host: str, port: int, token: str | None,
+    *, cert: str | None = None, key: str | None = None, plain_http: bool = False,
+) -> ThreadingHTTPServer:
     if host not in LOOPBACK and not token:
         raise SystemExit("Set HOLDOUT_TOKEN before listening on an address other machines can reach.")
+    if host not in LOOPBACK and not cert and not plain_http:
+        raise SystemExit("Other machines need HTTPS: pass --cert and --key, or --plain-http on a network you trust.")
     table = [(method, re.compile(path + r"\Z"), handler) for method, path, handler in routes(store)]
 
     class Handler(BaseHTTPRequestHandler):
@@ -105,4 +111,11 @@ def make(store: Store, host: str, port: int, token: str | None) -> ThreadingHTTP
         def handle_error(self, request, address) -> None:
             log.debug("connection from %s failed", address, exc_info=True)
 
-    return Server((host, port), Handler)
+    server = Server((host, port), Handler)
+    if cert:
+        context = ssl.create_default_context(ssl.Purpose.CLIENT_AUTH)
+        context.load_cert_chain(cert, key)
+        # Shake hands in the thread that serves the connection, so a slow client can't
+        # hold up the others.
+        server.socket = context.wrap_socket(server.socket, server_side=True, do_handshake_on_connect=False)
+    return server
