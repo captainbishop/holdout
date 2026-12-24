@@ -196,7 +196,7 @@ def cmd_check(args) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="holdout", description="Run evals on untrusted model code and gate releases on the results.")
-    parser.add_argument("--url", default=os.environ.get("HOLDOUT_URL", "http://127.0.0.1:8700"))
+    parser.add_argument("--url", default=os.environ.get("HOLDOUT_URL", "http://127.0.0.1:8700"), help="the server, or several separated by commas")
     sub = parser.add_subparsers(required=True, metavar="command")
 
     def add(name, func, text):
@@ -207,7 +207,7 @@ def main(argv: list[str] | None = None) -> int:
     p = add("serve", cmd_serve, "start the server that holds the queue")
     p.add_argument("--host", default="127.0.0.1")
     p.add_argument("--port", type=int, default=8700)
-    p.add_argument("--db", default="holdout.db")
+    p.add_argument("--db", default=os.environ.get("HOLDOUT_DB", "holdout.db"), help="a SQLite file, or a postgresql:// address")
     p.add_argument("--lease", type=float, default=15, help="seconds before a silent worker loses its job")
     p.add_argument("--cert", help="certificate file for HTTPS")
     p.add_argument("--key", help="private key file for HTTPS")

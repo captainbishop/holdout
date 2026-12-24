@@ -98,6 +98,18 @@ def test_a_silent_connection_does_not_block_the_others(start, certificate):
         connection.close()
 
 
+def test_a_client_moves_on_when_a_server_is_down(start):
+    with socket.socket() as unused:
+        unused.bind(("127.0.0.1", 0))
+        down = f"http://127.0.0.1:{unused.getsockname()[1]}"
+    up = start()
+    client = Client(f"{down},{up}", "secret")
+    assert client.get("/runs") == []
+    assert client.urls == [up, down]
+    with pytest.raises(OSError):
+        Client(f"{down},{down}", "secret").get("/runs")
+
+
 def test_a_job_goes_from_the_queue_to_a_result(start):
     client = Client(start(), "secret")
     run = client.post("/runs", RUN)["id"]

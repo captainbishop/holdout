@@ -17,6 +17,7 @@ from holdout.tasks import digest, suite
 
 ROOT = Path(__file__).parent.parent
 SUITE = ROOT / "suites" / "starter"
+POSTGRES = os.environ.get("HOLDOUT_TEST_POSTGRES")
 SLOW = "import sys, time\ntime.sleep(3)\n"
 
 
@@ -103,6 +104,30 @@ def test_a_worker_survives_a_server_restart(tmp_path):
     finally:
         for proc in (first, second, w):
             proc and proc.kill()
+
+
+@pytest.mark.skipif(not POSTGRES, reason="HOLDOUT_TEST_POSTGRES is not set")
+def test_losing_a_server_does_not_stop_a_run(tmp_path):
+    """Two servers share a queue in Postgres. One is killed while a job is running."""
+    env = {"HOLDOUT_TOKEN": "secret", "HOLDOUT_DB": POSTGRES}
+    servers = [start("serve", "--port", "0", env=env) for _ in range(2)]
+    urls = [re.search(r"http://\S+", proc.stdout.readline())[0] for proc in servers]
+    env["HOLDOUT_URL"] = ",".join(urls)
+    client = Client(env["HOLDOUT_URL"], "secret")
+    run = queue(client, SLOW)
+    w = start("worker", str(SUITE), "--slots", "1", "--once", env=env)
+    try:
+        wait(lambda: client.get(f"/runs/{run}/logs"))
+        servers[0].kill()
+        servers[0].wait()
+        assert w.wait(60) == 0
+        [job] = client.get(f"/runs/{run}")["jobs"]
+        assert (job["state"], job["tries"]) == ("done", 1)
+        text = "".join(line["text"] for line in client.get(f"/runs/{run}/logs"))
+        assert text.count("case 1:") == 1 and "1 of 6 cases passed" in text
+    finally:
+        for proc in (*servers, w):
+            proc.kill()
 
 
 @pytest.fixture

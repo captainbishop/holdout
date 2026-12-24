@@ -6,6 +6,7 @@
   <a href="#the-sandbox"><img src="https://img.shields.io/badge/Sandbox-Docker%20%2B%20gVisor-246047?style=flat-square" alt="Sandboxed with Docker and gVisor"></a>
   <a href="#writing-a-task"><img src="https://img.shields.io/badge/Tasks-Harbor%20format-394149?style=flat-square" alt="Tasks in Harbor's format"></a>
   <a href="#try-it"><img src="https://img.shields.io/badge/Models-any%20OpenAI--compatible%20API-394149?style=flat-square" alt="Works with any OpenAI-compatible API"></a>
+  <a href="#several-machines"><img src="https://img.shields.io/badge/Queue-SQLite%20or%20Postgres-246047?style=flat-square" alt="Queue in SQLite or Postgres"></a>
   <a href="#try-it"><img src="https://img.shields.io/badge/Python-3.11%2B-394149?style=flat-square&amp;logo=python&amp;logoColor=white" alt="Python 3.11 or later"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-394149?style=flat-square" alt="MIT License"></a>
 </p>
@@ -74,7 +75,7 @@ To grade files you already have, put them in a folder, name each one after its t
 
 ```mermaid
 flowchart LR
-  CLI["holdout run / gate"] -->|HTTPS| S["Server<br/>queue, results and logs<br/>in SQLite"]
+  CLI["holdout run / gate"] -->|HTTPS| S["Server<br/>queue, results and logs<br/>in SQLite or Postgres"]
   W1["Worker"] -->|claim, renew, finish| S
   W2["Worker on another machine"] -->|claim, renew, finish| S
   W1 --> C1["Sealed container per attempt"]
@@ -145,7 +146,14 @@ holdout token add worker-1    # prints a token for one worker
 
 On each worker, set `HOLDOUT_URL` to the server's address and `HOLDOUT_TOKEN` to that worker's token, and keep a copy of the suite. A worker's token lets it take jobs and report results, and nothing else. `holdout token remove worker-1` ends it at once. If your certificate is self-signed, set `HOLDOUT_CA` to its file.
 
-One server keeps everything in a SQLite file, and workers wait if it restarts.
+One server keeps everything in a SQLite file, and workers wait if it restarts. To carry on when a server is lost, run two or more on one Postgres database:
+
+```bash
+pip install -e ".[postgres]"
+holdout serve --host 0.0.0.0 --cert cert.pem --key key.pem --db postgresql://user@host/holdout
+```
+
+List every server in `HOLDOUT_URL`, separated by commas, and workers move to the next one when one stops answering. Postgres then needs a standby of its own.
 
 ## Tests
 
@@ -154,4 +162,4 @@ pip install -e ".[dev]"
 pytest
 ```
 
-The tests run real containers and take about six minutes. They use gVisor if Docker has it. Set `HOLDOUT_RUNTIME=runc` to test without it.
+The tests run real containers and take about six minutes. They use gVisor if Docker has it. Set `HOLDOUT_RUNTIME=runc` to test without it. To include Postgres, set `HOLDOUT_TEST_POSTGRES` to a scratch database, which the tests will empty.

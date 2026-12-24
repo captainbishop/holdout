@@ -10,7 +10,8 @@ dependencies = []
 holdout = "holdout.cli:main"
 
 [project.optional-dependencies]
-dev = ["pytest"]
+postgres = ["psycopg[binary,pool]>=3.2"]
+dev = ["pytest", "holdout[postgres]"]
 
 [build-system]
 requires = ["hatchling"]

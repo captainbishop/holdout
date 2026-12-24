@@ -1,9 +1,11 @@
-"""Runs, jobs, logs and worker tokens in SQLite.
+"""Runs, jobs, logs and worker tokens, in SQLite or Postgres.
 
 A worker holds a job on a short lease and must keep renewing it. If the worker dies,
 the lease runs out and another worker takes the job. Each claim issues a new token,
 and every write needs the current one, so a worker that comes back late can't
 overwrite the result of the worker that replaced it.
+
+With Postgres, several servers can share one queue.
 """
 
 from __future__ import annotations
@@ -17,39 +19,41 @@ import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 
-# AUTOINCREMENT never reuses a number. A reader asks for the lines after the last one it
-# saw, so it would miss a line that reused an old number.
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS runs (
     id TEXT PRIMARY KEY, name TEXT NOT NULL, suite TEXT NOT NULL,
-    solver TEXT NOT NULL, attempts INTEGER NOT NULL, created REAL NOT NULL
+    solver TEXT NOT NULL, attempts INTEGER NOT NULL, created DOUBLE PRECISION NOT NULL
 );
 CREATE TABLE IF NOT EXISTS jobs (
-    id INTEGER PRIMARY KEY AUTOINCREMENT, run TEXT NOT NULL REFERENCES runs(id),
+    id {serial}, run TEXT NOT NULL REFERENCES runs(id),
     task TEXT NOT NULL, attempt INTEGER NOT NULL, answers TEXT,
     state TEXT NOT NULL DEFAULT 'queued', tries INTEGER NOT NULL DEFAULT 0,
-    worker TEXT, token TEXT, lease_until REAL,
-    reward REAL, reason TEXT, seconds REAL, finished REAL,
+    worker TEXT, token TEXT, lease_until DOUBLE PRECISION,
+    reward DOUBLE PRECISION, reason TEXT, seconds DOUBLE PRECISION, finished DOUBLE PRECISION,
     UNIQUE (run, task, attempt)
 );
 CREATE INDEX IF NOT EXISTS jobs_open ON jobs(id) WHERE state IN ('queued', 'leased');
 CREATE TABLE IF NOT EXISTS logs (
-    seq INTEGER PRIMARY KEY AUTOINCREMENT, job INTEGER NOT NULL REFERENCES jobs(id), at REAL NOT NULL, text TEXT NOT NULL
+    seq {serial}, job BIGINT NOT NULL REFERENCES jobs(id), at DOUBLE PRECISION NOT NULL, text TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS logs_job ON logs(job, seq);
 CREATE TABLE IF NOT EXISTS workers (
-    name TEXT PRIMARY KEY, token TEXT NOT NULL UNIQUE, created REAL NOT NULL
+    name TEXT PRIMARY KEY, token TEXT NOT NULL UNIQUE, created DOUBLE PRECISION NOT NULL
 );
 """
 
 
 class Sqlite:
+    # AUTOINCREMENT never reuses a number. A reader asks for the lines after the last one it
+    # saw, so it would miss a line that reused an old number.
+    serial, skip_locked, lock_run = "INTEGER PRIMARY KEY AUTOINCREMENT", "", ""
+
     def __init__(self, path: str):
         self._lock = threading.Lock()
         self._db = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
         self._db.row_factory = sqlite3.Row
         self._db.executescript("PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON;")
-        self._db.executescript(SCHEMA)
+        self._db.executescript(SCHEMA.format(serial=self.serial))
 
     @contextmanager
     def transaction(self) -> Iterator[Callable]:
@@ -62,8 +66,52 @@ class Sqlite:
                 raise
             self._db.execute("COMMIT")
 
+    def now(self) -> float:
+        return time.time()
+
     def close(self) -> None:
         self._db.close()
+
+
+class Postgres:
+    serial = "BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY"
+    skip_locked = "FOR UPDATE OF jobs SKIP LOCKED"
+    # Readers ask for logs after the last number they saw. Without this lock, two workers
+    # could save lines out of order, and a reader would miss the lower number. Output can
+    # reach the disk a moment later, so the next worker doesn't wait for that.
+    lock_run = (
+        "SELECT set_config('synchronous_commit', 'off', true) FROM runs "
+        "WHERE id = (SELECT run FROM jobs WHERE id = ?) FOR NO KEY UPDATE"
+    )
+
+    def __init__(self, url: str):
+        try:
+            from psycopg.rows import dict_row
+            from psycopg_pool import ConnectionPool
+        except ImportError:
+            raise SystemExit("Postgres needs one more package: pip install 'psycopg[binary,pool]'") from None
+        self._pool = ConnectionPool(url, min_size=1, max_size=20, kwargs={"row_factory": dict_row}, open=True)
+        self._offset, self._checked = 0.0, float("-inf")
+        with self._pool.connection() as db:
+            # Two servers starting together would otherwise race to create the tables.
+            db.execute("SELECT pg_advisory_xact_lock(4841)")
+            db.execute(SCHEMA.format(serial=self.serial))
+
+    @contextmanager
+    def transaction(self) -> Iterator[Callable]:
+        with self._pool.connection() as db:
+            yield lambda sql, args=(): db.execute(sql.replace("?", "%s"), args)
+
+    def now(self) -> float:
+        """Follow the database's clock, so servers whose own clocks differ agree on the time."""
+        if time.monotonic() - self._checked > 10:
+            with self._pool.connection() as db:
+                now = db.execute("SELECT EXTRACT(EPOCH FROM clock_timestamp())::float8 AS now").fetchone()["now"]
+            self._offset, self._checked = now - time.monotonic(), time.monotonic()
+        return time.monotonic() + self._offset
+
+    def close(self) -> None:
+        self._pool.close()
 
 
 def _hash(token: str) -> str:
@@ -71,9 +119,9 @@ def _hash(token: str) -> str:
 
 
 class Store:
-    def __init__(self, path: str, *, lease: float = 15, max_tries: int = 3, clock: Callable[[], float] = time.time):
-        self.db = Sqlite(path)
-        self.lease, self.max_tries, self.clock = lease, max_tries, clock
+    def __init__(self, where: str, *, lease: float = 15, max_tries: int = 3, clock: Callable[[], float] | None = None):
+        self.db = Postgres(where) if where.startswith(("postgres://", "postgresql://")) else Sqlite(where)
+        self.lease, self.max_tries, self.clock = lease, max_tries, clock or self.db.now
         self.close = self.db.close
 
     def _read(self, sql: str, args: tuple = ()) -> list[dict]:
@@ -119,7 +167,7 @@ class Store:
             row = execute(
                 "SELECT jobs.id FROM jobs JOIN runs ON runs.id = jobs.run WHERE runs.suite = ? "
                 "AND (state = 'queued' OR (state = 'leased' AND lease_until < ?)) "
-                "ORDER BY jobs.id LIMIT 1", (suite, now)).fetchone()
+                f"ORDER BY jobs.id LIMIT 1 {self.db.skip_locked}", (suite, now)).fetchone()
             if row is None:
                 return None
             execute(
@@ -141,11 +189,14 @@ class Store:
         """Extend the lease and append log text. False means the job now belongs to someone else."""
         now = self.clock()
         with self.db.transaction() as execute:
+            if text and self.db.lock_run:
+                execute(self.db.lock_run, (job,))
             held = execute(
                 "UPDATE jobs SET lease_until = ? WHERE id = ? AND token = ? AND state = 'leased'",
                 (now + self.lease, job, token)).rowcount
             if held and text:
-                execute("INSERT INTO logs (job, at, text) VALUES (?, ?, ?)", (job, now, text))
+                # Postgres can't store a zero byte in text.
+                execute("INSERT INTO logs (job, at, text) VALUES (?, ?, ?)", (job, now, text.replace("\0", "\ufffd")))
             return bool(held)
 
     def finish(self, job: int, token: str, reward: float, reason: str, seconds: float, answers: list) -> bool:
@@ -159,7 +210,7 @@ class Store:
         return self._change(
             "UPDATE jobs SET state = CASE WHEN tries < ? THEN 'queued' ELSE 'error' END, reason = ?, finished = ? "
             "WHERE id = ? AND token = ? AND state = 'leased'",
-            (self.max_tries, reason[:500], self.clock(), job, token))
+            (self.max_tries, reason[:500].replace("\0", "\ufffd"), self.clock(), job, token))
 
     def run(self, run: str) -> dict | None:
         found = self._read("SELECT * FROM runs WHERE id = ?", (run,))

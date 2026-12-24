@@ -104,6 +104,10 @@ def make(
                 self.reply(400, {"error": f"{type(err).__name__}: {err}"})
             except OSError:
                 self.close_connection = True
+            except Exception as err:
+                # The database is the only other thing that can fail, and it may come back.
+                log.warning("%s %s: %s", self.command, url.path, err)
+                self.reply(503, {"error": "the queue is unavailable"})
 
         do_GET = do_POST = do_DELETE = handle_any
 

@@ -1,8 +1,11 @@
+import os
 import threading
 
 import pytest
 
 from holdout.store import Store
+
+POSTGRES = os.environ.get("HOLDOUT_TEST_POSTGRES")
 
 
 class Clock:
@@ -17,16 +20,31 @@ def clock():
     return Clock()
 
 
+@pytest.fixture(params=["sqlite", "postgres"])
+def where(request, tmp_path):
+    """An empty database. Set HOLDOUT_TEST_POSTGRES to a scratch database to test Postgres too."""
+    if request.param == "sqlite":
+        return str(tmp_path / "t.db")
+    if not POSTGRES:
+        pytest.skip("HOLDOUT_TEST_POSTGRES is not set")
+    old = Store(POSTGRES)
+    with old.db.transaction() as execute:
+        execute("DROP TABLE logs, jobs, runs, workers")
+    old.close()
+    return POSTGRES
+
+
 @pytest.fixture
-def store(tmp_path, clock):
-    store = Store(str(tmp_path / "t.db"), lease=10, max_tries=3, clock=clock)
+def store(where, clock):
+    store = Store(where, lease=10, max_tries=3, clock=clock)
     yield store
     store.close()
 
 
 @pytest.fixture
-def stores(tmp_path):
-    stores = [Store(str(tmp_path / "c.db")) for _ in range(4)]
+def stores(where):
+    """Four servers' connections to one queue."""
+    stores = [Store(where) for _ in range(4)]
     yield stores
     for store in stores:
         store.close()
@@ -110,6 +128,26 @@ def test_no_job_is_handed_out_twice(stores):
     assert len(got) == len(set(got)) == 200
 
 
+def test_a_reader_never_misses_a_log_line(stores):
+    """Servers save output at the same time while a reader asks for what came after the last line it saw."""
+    run = new(stores[0], tasks=[f"t{i}" for i in range(8)])
+    jobs = [stores[0].claim("w", "s") for _ in range(8)]
+
+    def write(job, s):
+        for n in range(40):
+            s.renew(job["id"], job["token"], f"{job['id']}-{n}")
+
+    threads = [threading.Thread(target=write, args=(job, stores[i % 4])) for i, job in enumerate(jobs)]
+    [t.start() for t in threads]
+    seen, after, batch, writing = [], 0, [], True
+    while writing or batch:
+        writing = any(t.is_alive() for t in threads)
+        batch = stores[1].logs(run, after)
+        seen += [line["text"] for line in batch]
+        after = batch[-1]["seq"] if batch else after
+    assert len(seen) == len(set(seen)) == 320
+
+
 def test_asking_twice_for_the_same_run_queues_it_once(store):
     for _ in range(2):
         store.create("r", "s", ["a", "b"], 2, {"kind": "reference"}, run="same")
@@ -146,3 +184,10 @@ def test_a_worker_is_known_by_its_token_until_it_is_removed(store):
     with pytest.raises(ValueError, match="already a worker called lagos-1"):
         store.add_worker("lagos-1")
     assert store.remove_worker("lagos-1") and not store.knows(token)
+
+
+def test_output_with_a_zero_byte_is_kept(store):
+    run = new(store)
+    job = store.claim("w", "s")
+    assert store.renew(job["id"], job["token"], "a\0b")
+    assert [line["text"] for line in store.logs(run)] == ["a\ufffdb"]
