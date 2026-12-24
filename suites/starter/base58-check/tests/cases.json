@@ -1,0 +1,22 @@
+[
+ {
+  "in": "11111111111111111111111111111111\n",
+  "out": "valid\n"
+ },
+ {
+  "in": "1111111111111111111111111111111\n111111111111111111111111111111111\n",
+  "out": "invalid\ninvalid\n"
+ },
+ {
+  "in": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA\nEPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v\n",
+  "out": "valid\nvalid\n"
+ },
+ {
+  "in": "0OIl\nabc\n",
+  "out": "invalid\ninvalid\n"
+ },
+ {
+  "in": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5D\nSysvarC1ock11111111111111111111111111111111\n",
+  "out": "invalid\nvalid\n"
+ }
+]

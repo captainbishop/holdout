@@ -1,0 +1,22 @@
+[
+ {
+  "in": "2 10\n0 a\n1 a\n2 a\n10 a\n11 a\n",
+  "out": "allow\nallow\ndeny\nallow\nallow\n"
+ },
+ {
+  "in": "1 5\n0 a\n0 b\n4 a\n5 a\n",
+  "out": "allow\nallow\ndeny\nallow\n"
+ },
+ {
+  "in": "1 10\n0 a\n5 a\n10 a\n15 a\n",
+  "out": "allow\ndeny\nallow\ndeny\n"
+ },
+ {
+  "in": "0 5\n1 a\n",
+  "out": "deny\n"
+ },
+ {
+  "in": "3 1\n7 x\n7 x\n7 x\n7 x\n8 x\n",
+  "out": "allow\nallow\nallow\ndeny\nallow\n"
+ }
+]

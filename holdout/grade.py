@@ -1,0 +1,99 @@
+"""Turn answers into a reward."""
+
+from __future__ import annotations
+
+import json
+import math
+import shlex
+import threading
+from collections.abc import Callable
+from dataclasses import dataclass, field, replace
+
+from . import sandbox
+from .sandbox import File
+from .tasks import Step, Task
+
+# The files that make up an answer, by path relative to /app.
+Answer = dict[str, str]
+# Given a step and the files from the steps before it, return the answer.
+Solver = Callable[[Step, Answer], Answer]
+
+# Harbor also lets a test write several scores to reward.json. The one named `reward` counts.
+_TEST = """cd /app
+bash /tests/test.sh <&3
+cd /logs/verifier
+[ -e reward.txt ] || [ ! -e reward.json ] || tr -d '\\n' < reward.json > reward.txt"""
+
+
+@dataclass(frozen=True)
+class Grade:
+    reward: float
+    reason: str
+    seconds: float
+    answers: list[Answer] = field(default_factory=list, repr=False)
+
+
+def grade(
+    task: Task,
+    step: Step,
+    answer: Answer,
+    *,
+    on_output: Callable[[str], None] | None = None,
+    cancelled: threading.Event | None = None,
+) -> Grade:
+    """Run a step's tests against `answer`.
+
+    Anything the submission can cause scores zero: a hang, a crash, a flood of output.
+    Only a fault in the sandbox raises, so broken code can't pass itself off as an
+    infrastructure error and drop out of the score.
+    """
+    # Root owns the submission but can't read it, so a test that loads it into its own
+    # process gets an error. Only an unprivileged process can run it.
+    mode = 0o644 if task.submission_is_data else 0o004
+    files = {f"/app/{path}": File(text.encode(), mode) for path, text in answer.items()}
+    files |= {f"/tests/{path}": file for path, file in step.files("tests").items()}
+    result = sandbox.run(
+        task.image(),
+        files,
+        _TEST,
+        replace(task.limits, seconds=step.seconds),
+        on_output=on_output,
+        cancelled=cancelled,
+    )
+    if result.stopped:
+        return Grade(0.0, result.stopped, result.seconds)
+    reply = result.reply or ""
+    try:
+        reward = float(json.loads(reply)["reward"] if reply.startswith("{") else reply)
+    except (KeyError, TypeError, ValueError):
+        return Grade(0.0, "no reward written", result.seconds)
+    if not math.isfinite(reward) or not 0 <= reward <= 1:
+        return Grade(0.0, "reward out of range", result.seconds)
+    return Grade(reward, "passed" if reward == 1 else "failed", result.seconds)
+
+
+def attempt(
+    task: Task,
+    solver: Solver,
+    *,
+    on_output: Callable[[str], None] | None = None,
+    cancelled: threading.Event | None = None,
+) -> Grade:
+    """Get an answer to the task and grade it."""
+    [step] = task.steps
+    answer = solver(step, {})
+    return replace(grade(task, step, answer, on_output=on_output, cancelled=cancelled), answers=[answer])
+
+
+def reference(task: Task, step: Step, files: Answer) -> Answer:
+    """Run the task's own solution and return the file it leaves in /app."""
+    before = {f"/app/{path}": File(text.encode()) for path, text in files.items()}
+    before |= {f"/solution/{path}": file for path, file in step.files("solution").items()}
+    name = shlex.quote(step.submission)
+    # Hex keeps a file of many lines on the single line the sandbox returns.
+    script = f"bash /solution/solve.sh <&3 && od -An -v -tx1 -- {name} | tr -d ' \\n' > /logs/verifier/out"
+    limits = replace(task.limits, seconds=step.seconds, output_bytes=32_000_000)
+    result = sandbox.run(task.image(), before, script, limits, reply="/logs/verifier/out")
+    if not result.reply:
+        raise RuntimeError(f"{task.name}: solution/solve.sh didn't write {name}: {result.output[-300:]}")
+    return {step.submission: bytes.fromhex(result.reply).decode()}

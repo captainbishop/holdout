@@ -1,0 +1,22 @@
+[
+ {
+  "in": "1792567000\n120\n0\n",
+  "out": "120\n0\n"
+ },
+ {
+  "in": "1792567000\nWed, 21 Oct 2026 07:28:00 GMT\n",
+  "out": "680\n"
+ },
+ {
+  "in": "1792567000\nThu, 01 Jan 1970 00:00:00 GMT\n",
+  "out": "0\n"
+ },
+ {
+  "in": "0\n-5\n1.5\nsoon\n\n",
+  "out": "invalid\ninvalid\ninvalid\ninvalid\n"
+ },
+ {
+  "in": "0\nThu, 01 Jan 1970 00:01:00 GMT\n007\n",
+  "out": "60\n7\n"
+ }
+]

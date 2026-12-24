@@ -10,6 +10,7 @@
 </p>
 
 <p align="center">
+  <a href="#suites">Suites</a> ·
   <a href="#the-sandbox">Sandbox</a> ·
   <a href="#writing-a-task">Writing a task</a> ·
   <a href="#tests">Tests</a>
@@ -21,9 +22,13 @@ To test a model that writes code, you have to run code you can't trust. It might
 
 Holdout sends a model a set of tasks, runs every answer in its own sealed container and grades it from outside.
 
-The sandbox is tested against programs that attack it. If Docker has gVisor, a submission runs on gVisor's kernel instead of the host's. [What stops each attack](#the-sandbox)
+The sandbox is tested against programs that attack it. They try to kill the grader, forge the result, read the answers and use up the machine. If Docker has gVisor, a submission runs on gVisor's kernel instead of the host's. [What stops each attack](#the-sandbox)
 
 Tasks use [Harbor](https://www.harborframework.com/docs/tasks)'s folder format. [How to write one](#writing-a-task)
+
+## Suites
+
+- `suites/starter` has six small Python programs to write, each graded on cases the submission can't read.
 
 ## The sandbox
 
@@ -35,12 +40,16 @@ Tasks use [Harbor](https://www.harborframework.com/docs/tasks)'s folder format. 
 | Memory, CPU or fork bombs | Hard limits, then the container is killed |
 | Filling the host's disk | Read-only root, capped scratch space, capped output, Docker's own log file turned off |
 | Faking the result line | The result carries a random code the submission can't read |
+| Changing its own score | Runs as `nobody` with no capabilities. The tests and the reward file belong to root |
+| Getting loaded by the tests | The tests can't read the submission. Only an unprivileged process can |
 
-`tests/hostile.py` holds programs that attack the sandbox. The tests check that none of them gets out or uses up the machine.
+`tests/hostile.py` holds programs that attack the sandbox and the grader. The tests check that none of them gets out, uses up the machine or scores a point. Two of them fail only because the submission runs as `nobody`, so the tests also run those as root and check that they get full marks.
 
 Containers normally share the host's kernel. gVisor puts its own kernel in between, and Holdout uses it whenever Docker has it. Install gVisor for any code you expect to be hostile. It can have bugs too, so for the worst code, also use machines you can throw away.
 
 ## Writing a task
+
+Copy a folder in `suites/starter` and change it.
 
 Holdout needs one setting that Harbor doesn't have: `submission`, under `[metadata]` in `task.toml`, names the file to write.
 
@@ -51,6 +60,8 @@ submission = "solution.py"
 
 - `/app` starts empty, even if the image has files there.
 - There is no network, even while the tests run.
+
+Test the submission from outside, by running it as an unprivileged process and checking what it prints. A test that imports it gets a permission error, because imported code could change the score. If the answer is data and is never run, set `submission_is_data = true` next to `submission` and the tests can read it.
 
 Holdout refuses a task that needs something it doesn't have, such as a GPU, an MCP server or a separate container for the tests, and names the setting.
 

@@ -56,6 +56,7 @@ class Task:
     steps: tuple[Step, ...]
     limits: Limits
     prebuilt: str | None = None
+    submission_is_data: bool = False
 
     @property
     def image_name(self) -> str:
@@ -137,6 +138,7 @@ def _load(path: Path) -> Task:
             scratch_mb=int(_limit(env, "storage_mb", 64)),
         ),
         prebuilt=env.get("docker_image"),
+        submission_is_data=bool(meta.get("submission_is_data")),
     )
 
 

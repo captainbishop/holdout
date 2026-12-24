@@ -1,0 +1,30 @@
+[
+ {
+  "in": "web api\napi db\n",
+  "out": "web\napi\ndb\n"
+ },
+ {
+  "in": "web api\nadmin api\napi db\napi cache\n",
+  "out": "admin\nweb\napi\ncache\ndb\n"
+ },
+ {
+  "in": "a b\nb a\n",
+  "out": "cycle\n"
+ },
+ {
+  "in": "z a\ny a\nx b\n",
+  "out": "x\nb\ny\nz\na\n"
+ },
+ {
+  "in": "web api\nweb api\napi db\n",
+  "out": "web\napi\ndb\n"
+ },
+ {
+  "in": "a a\nb c\n",
+  "out": "cycle\n"
+ },
+ {
+  "in": "a b\nb c\nc b\n",
+  "out": "cycle\n"
+ }
+]
