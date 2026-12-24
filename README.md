@@ -66,6 +66,7 @@ A worker holds a job on a 15-second lease and keeps renewing it. If the worker d
 | Faking the result line | The result carries a random code the submission can't read |
 | Changing its own score | Runs as `nobody` with no capabilities. The tests and the reward file belong to root |
 | Getting loaded by the tests | The tests can't read the submission. Only an unprivileged process can |
+| Stealing the API key | Model calls happen on the worker, outside the container |
 
 `tests/hostile.py` holds programs that attack the sandbox and the grader. The tests check that none of them gets out, uses up the machine or scores a point. Two of them fail only because the submission runs as `nobody`, so the tests also run those as root and check that they get full marks.
 

@@ -1,0 +1,118 @@
+"""Get answers to a task's steps.
+
+Model calls happen on the worker, outside the sandbox, so the code being graded can't
+reach the API key.
+"""
+
+from __future__ import annotations
+
+import http.client
+import json
+import os
+import random
+import re
+import threading
+import urllib.error
+import urllib.request
+
+from .grade import Answer, NoAnswer, Solver, reference
+from .tasks import Step, Task
+
+FENCE = re.compile(r"^```[^\n]*\n(.*?)^```", re.S | re.M)
+BUSY = {408, 409, 425, 429, 500, 502, 503, 504, 529}
+PATIENCE = 600
+
+
+def extract(reply: str) -> str:
+    """Take the last fenced block, or the whole reply if there is none."""
+    blocks = FENCE.findall(reply)
+    return blocks[-1] if blocks else reply
+
+
+def _read(response: http.client.HTTPResponse, cancelled: threading.Event) -> tuple[str, str]:
+    """Put a streamed reply together. Return its text and the reason it ended."""
+    if "json" in response.headers.get("Content-Type", ""):
+        # Some servers send the whole reply at once anyway.
+        choice = json.load(response)["choices"][0]
+        return choice["message"]["content"] or "", choice.get("finish_reason") or "stop"
+    text, ended = "", None
+    for line in response:
+        if cancelled.is_set():
+            raise RuntimeError("cancelled")
+        if not line.startswith(b"data:"):
+            continue
+        if line[5:].strip() == b"[DONE]":
+            return text, ended or "stop"
+        event = json.loads(line[5:])
+        if event.get("error"):
+            raise RuntimeError(f"model API failed partway through: {str(event['error'])[:200]}")
+        for choice in event.get("choices") or []:
+            text += (choice.get("delta") or {}).get("content") or ""
+            ended = choice.get("finish_reason") or ended
+    if ended is None:
+        raise ConnectionError("it stopped partway through")
+    return text, ended
+
+
+def call(url: str, key: str, body: dict, cancelled: threading.Event) -> tuple[str, str]:
+    """Ask a model API for a reply. When it's busy, wait and try again for up to ten minutes."""
+    # Some APIs turn Python's own user agent away.
+    headers = {"Content-Type": "application/json", "Authorization": f"Bearer {key}", "User-Agent": "holdout"}
+    waited, tries = 0.0, 0
+    while True:
+        request, after = urllib.request.Request(url, json.dumps(body).encode(), headers), ""
+        try:
+            with urllib.request.urlopen(request, timeout=300) as response:
+                return _read(response, cancelled)
+        except urllib.error.HTTPError as err:
+            said = err.read().decode(errors="replace")
+            if "max_completion_tokens" in said and "max_tokens" in body:
+                # OpenAI's newer models have their own name for the limit.
+                body["max_completion_tokens"] = body.pop("max_tokens")
+                continue
+            problem = f"model API returned {err.code}: {said[:200]}"
+            if err.code not in BUSY:
+                raise RuntimeError(problem) from None
+            after = err.headers.get("Retry-After", "")
+        except (OSError, http.client.HTTPException) as err:
+            problem = f"no complete reply from the model API: {err}"
+        # Spread the retries out, so workers that were refused together don't return together.
+        delay = float(after) if after.isdigit() else min(60, 2**tries) * random.uniform(0.5, 1)
+        if waited + delay > PATIENCE:
+            raise RuntimeError(problem)
+        if cancelled.wait(delay):
+            raise RuntimeError("cancelled")
+        waited, tries = waited + delay, tries + 1
+
+
+class Model:
+    """Ask a model for each step in one conversation, so it sees the steps before it."""
+
+    def __init__(self, options: dict, cancelled: threading.Event):
+        self.messages, self.cancelled = [], cancelled
+        # Fireworks only sends a long reply as a stream.
+        self.body = {**options, "messages": self.messages, "stream": True}
+        del self.body["kind"]
+        self.url = os.environ.get("HOLDOUT_MODEL_URL", "https://api.fireworks.ai/inference/v1").rstrip("/")
+        self.key = os.environ.get("HOLDOUT_MODEL_KEY")
+        if not self.key:
+            raise RuntimeError("HOLDOUT_MODEL_KEY is not set on this worker")
+
+    def __call__(self, step: Step, files: Answer) -> Answer:
+        request = f"{step.instruction}\nReply with the complete contents of `{step.submission}` in one fenced code block."
+        self.messages.append({"role": "user", "content": request})
+        reply, ended = call(f"{self.url}/chat/completions", self.key, self.body, self.cancelled)
+        if ended == "length":
+            raise NoAnswer("reply cut off at the token limit")
+        self.messages.append({"role": "assistant", "content": reply})
+        return {step.submission: extract(reply)}
+
+
+def solver(task: Task, job: dict, cancelled: threading.Event) -> Solver:
+    """Pick how a job gets its answers: a model, files already given, or the task's own solution."""
+    kind = job["solver"]["kind"]
+    if kind == "model":
+        return Model(job["solver"], cancelled)
+    if kind == "reference":
+        return lambda step, files: reference(task, step, files)
+    return lambda step, files: job["answers"][task.steps.index(step)]

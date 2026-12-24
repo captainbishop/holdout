@@ -18,6 +18,11 @@ Answer = dict[str, str]
 # Given a step and the files from the steps before it, return the answer.
 Solver = Callable[[Step, Answer], Answer]
 
+
+class NoAnswer(Exception):
+    """The model gave no answer to grade, so the step scores zero."""
+
+
 # Harbor also lets a test write several scores to reward.json. The one named `reward` counts.
 _TEST = """cd /app
 bash /tests/test.sh <&3
@@ -81,7 +86,10 @@ def attempt(
 ) -> Grade:
     """Get an answer to the task and grade it."""
     [step] = task.steps
-    answer = solver(step, {})
+    try:
+        answer = solver(step, {})
+    except NoAnswer as err:
+        return Grade(0.0, str(err), 0.0, [{}])
     return replace(grade(task, step, answer, on_output=on_output, cancelled=cancelled), answers=[answer])
 
 
