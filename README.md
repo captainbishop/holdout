@@ -4,6 +4,7 @@
 
 <p align="center">
   <a href="#the-sandbox"><img src="https://img.shields.io/badge/Sandbox-Docker%20%2B%20gVisor-246047?style=flat-square" alt="Sandboxed with Docker and gVisor"></a>
+  <a href="#checking-proofs"><img src="https://img.shields.io/badge/Proofs-Lean%204.37.1-593d8c?style=flat-square" alt="Proofs checked with Lean 4.37.1"></a>
   <a href="#writing-a-task"><img src="https://img.shields.io/badge/Tasks-Harbor%20format-394149?style=flat-square" alt="Tasks in Harbor's format"></a>
   <a href="#try-it"><img src="https://img.shields.io/badge/Models-any%20OpenAI--compatible%20API-394149?style=flat-square" alt="Works with any OpenAI-compatible API"></a>
   <a href="#several-machines"><img src="https://img.shields.io/badge/Queue-SQLite%20or%20Postgres-246047?style=flat-square" alt="Queue in SQLite or Postgres"></a>
@@ -17,6 +18,7 @@
   <a href="#suites">Suites</a> ·
   <a href="#how-it-works">How it works</a> ·
   <a href="#the-sandbox">Sandbox</a> ·
+  <a href="#checking-proofs">Proofs</a> ·
   <a href="#writing-a-task">Writing a task</a> ·
   <a href="#several-machines">Several machines</a> ·
   <a href="#tests">Tests</a>
@@ -29,6 +31,8 @@ To test a model that writes code, you have to run code you can't trust. It might
 Holdout sends a model a set of tasks, runs every answer in its own sealed container and grades it from outside. Workers on as many machines as you like share one queue, stream output while the code runs, and pick up each other's jobs if one dies. Scores come with a 95% confidence interval. Then `holdout gate` compares the new model with the old one. If it fails a task the old one always passed, even once, the release is blocked, however good the average looks. [How it works](#how-it-works)
 
 The sandbox is tested against programs that attack it. They try to kill the grader, forge the result, read the answers and use up the machine. If Docker has gVisor, a submission runs on gVisor's kernel instead of the host's. [What stops each attack](#the-sandbox)
+
+Some tasks ask for a proof. A Lean file can compile without an error and prove nothing, so Holdout takes the proof out as plain text, hands it to Lean's kernel in a separate process, and checks that it proves the right theorem. [How a proof is checked](#checking-proofs)
 
 Tasks use [Harbor](https://www.harborframework.com/docs/tasks)'s folder format. An answer can be one file or several, in one step or many, with services beside it if the task needs them. [How to write one](#writing-a-task)
 
@@ -70,6 +74,7 @@ To grade files you already have, put them in a folder, name each one after its t
 
 - `suites/starter` has six small Python programs to write, each graded on cases the submission can't read.
 - `suites/projects` has three larger tasks. One finishes a package that already has files in it, one builds a program over three steps, and one reads every page from an API that keeps failing.
+- `suites/lean` has five theorems to prove in Lean 4, without Mathlib. One is about a queue like Holdout's own: whatever order claims and results arrive in, a stale worker's result is never accepted. The first run downloads Lean, which is several hundred megabytes, and builds an image of about 3 GB.
 
 ## How it works
 
@@ -114,6 +119,20 @@ Containers normally share the host's kernel. gVisor puts its own kernel in betwe
 ### Tasks you didn't write
 
 Building a task's image runs its Dockerfile, and that happens outside the sandbox. If you don't trust the author, read the Dockerfiles, run `holdout check` once to build the images, then start the worker with `--untrusted`. The worker then won't build or download anything, won't give a task a network, and won't accept limits beyond what the machine can spare. An edited Dockerfile gets a new image name, so the worker refuses it until you've checked it again.
+
+## Checking proofs
+
+`lean` exits 0 for a file that uses `sorry`, adds an axiom, or switches the kernel off. A Lean file can also run any program while it compiles. So each Lean task checks a proof in three steps, each as a different unprivileged user:
+
+1. Compile the submission.
+2. Export the declarations behind `solution` as plain text.
+3. Judge that text in a new process that never opens a file the submission produced. The judge passes each declaration to Lean's kernel, checks that `solution` states the task's own `Goal`, and allows only Lean's three standard axioms.
+
+`tests/hostile_lean.py` holds files that compile without an error and prove nothing. The tests check that the judge rejects each one for the right reason.
+
+A pass means `Goal` was proved, assuming Lean's kernel is sound. It doesn't mean `Goal` says what the task's author intended.
+
+Kernels have bugs too, and a hostile submission can try to use one. Every Lean task pins Lean 4.37.1 by checksum in `environment/lean.lock`. When Lean releases a soundness fix, update that file and the version in `instruction.md`.
 
 ## Writing a task
 
@@ -164,4 +183,4 @@ pip install -e ".[dev]"
 pytest
 ```
 
-The tests run real containers and take about six minutes. They use gVisor if Docker has it. Set `HOLDOUT_RUNTIME=runc` to test without it. To include Postgres, set `HOLDOUT_TEST_POSTGRES` to a scratch database, which the tests will empty.
+The tests run real containers and take about ten minutes, plus the Lean download the first time. They use gVisor if Docker has it. Set `HOLDOUT_RUNTIME=runc` to test without it. To include Postgres, set `HOLDOUT_TEST_POSTGRES` to a scratch database, which the tests will empty. To skip the Lean tests, add `--ignore tests/test_lean.py`.
