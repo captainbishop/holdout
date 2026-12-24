@@ -1,0 +1,17 @@
+[project]
+name = "holdout"
+version = "0.1.0"
+description = "Run evals on untrusted model code and gate releases on the results."
+requires-python = ">=3.11"
+license = "MIT"
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
