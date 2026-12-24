@@ -215,3 +215,19 @@ def test_following_a_run_survives_a_server_restart(tmp_path):
     finally:
         for proc in (first, second, w, run):
             proc and proc.kill()
+
+
+def test_the_gate_holds_back_a_regression(server, workers, tmp_path):
+    out, _ = call(server, "run", str(SUITE), "--name", "reference")
+    good = re.search(r"Run (\w+)", out)[1]
+    client = Client(server["HOLDOUT_URL"], "secret")
+    for name in suite(SUITE):
+        [answer] = client.get(f"/runs/{good}/answers/{name}/0")
+        (tmp_path / f"{name}.py").write_text("print('cycle')" if name == "rollback-order" else answer["solution.py"])
+    out, _ = call(server, "run", str(SUITE), "--name", "worse", "--submissions", str(tmp_path))
+    bad = re.search(r"Run (\w+)", out)[1]
+
+    out, code = call(server, "gate", good, bad)
+    assert code == 1
+    assert "rollback-order  100% to 0%" in out and "HOLD: 1 regression" in out
+    assert call(server, "gate", good, good)[1] == 0

@@ -139,6 +139,18 @@ def cmd_list(args) -> int:
     return 0
 
 
+def cmd_gate(args) -> int:
+    v = stats.compare(args.client.get(f"/runs/{args.baseline}"), args.client.get(f"/runs/{args.candidate}"))
+    print(f"Baseline   {pct(v.base)}\nCandidate  {pct(v.candidate)}\nChange     {v.change:+.0%} (95% interval {v.low:+.0%} to {v.high:+.0%})")
+    for title, rows in (("Regressions", v.regressions), ("Improved", v.fixes)):
+        if rows:
+            print(f"\n{title}")
+            for task, before, after in rows:
+                print(f"  {task}  {pct(before)} to {pct(after)}")
+    print("\nSHIP" if v.ship else "\nHOLD: " + "; ".join(v.blockers))
+    return 0 if v.ship else 1
+
+
 def cmd_check(args) -> int:
     """Every reference solution must pass, and empty files must fail."""
     bad = 0
@@ -184,6 +196,9 @@ def main(argv: list[str] | None = None) -> int:
     add("list", cmd_list, "list runs")
     for name, func, text in (("show", cmd_show, "show a run's results"), ("logs", cmd_logs, "follow a run's output")):
         add(name, func, text).add_argument("id")
+    p = add("gate", cmd_gate, "compare two runs and exit 1 if the candidate shouldn't ship")
+    p.add_argument("baseline")
+    p.add_argument("candidate")
     p = add("check", cmd_check, "check that reference solutions pass and empty files fail")
     p.add_argument("suite")
     p.add_argument("--runtime", help="container runtime; the default is gVisor (runsc) if Docker has it")

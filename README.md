@@ -25,7 +25,7 @@
 
 To test a model that writes code, you have to run code you can't trust. It might loop forever, fill the disk, go looking for the answers or give itself full marks. Then the next version lands with a better average, and nobody notices what it forgot how to do.
 
-Holdout sends a model a set of tasks, runs every answer in its own sealed container and grades it from outside. Workers on as many machines as you like share one queue, stream output while the code runs, and pick up each other's jobs if one dies. Scores come with a 95% confidence interval. [How it works](#how-it-works)
+Holdout sends a model a set of tasks, runs every answer in its own sealed container and grades it from outside. Workers on as many machines as you like share one queue, stream output while the code runs, and pick up each other's jobs if one dies. Scores come with a 95% confidence interval. Then `holdout gate` compares the new model with the old one. If it fails a task the old one always passed, even once, the release is blocked, however good the average looks. [How it works](#how-it-works)
 
 The sandbox is tested against programs that attack it. They try to kill the grader, forge the result, read the answers and use up the machine. If Docker has gVisor, a submission runs on gVisor's kernel instead of the host's. [What stops each attack](#the-sandbox)
 
@@ -46,6 +46,7 @@ Without `--model`, `run` grades each task's own reference solution, so every tas
 
 ```bash
 holdout run suites/starter --name candidate --model <model id> --attempts 5
+holdout gate <baseline run> <candidate run>
 ```
 
 The default API is Fireworks. To use another, set `HOLDOUT_MODEL_URL` on the worker. When the API is busy, the worker waits and asks again for up to ten minutes. A model gets up to 16,384 tokens for each reply, thinking included. If it runs out, the answer scores zero and `holdout show` says why. To give it more, use `--max-tokens`.
@@ -57,6 +58,7 @@ To grade files you already have, put them in a folder, name each one after its t
 | Command | What it does |
 | --- | --- |
 | `holdout run SUITE` | Queues a run for a model, for files you already have or for the reference solutions, and follows it live. |
+| `holdout gate BASELINE CANDIDATE` | Compares two runs and exits 1 if the candidate shouldn't ship, so a release script can stop there. |
 | `holdout list`, `show`, `logs` | Find a run and read its results or output. |
 | `holdout check SUITE` | Tests the suite itself. Reference solutions must pass and empty files must fail. |
 | `holdout worker SUITE` | Runs jobs from the queue. Start one on each machine. |
@@ -70,7 +72,7 @@ To grade files you already have, put them in a folder, name each one after its t
 
 ```mermaid
 flowchart LR
-  CLI["holdout run"] -->|HTTP| S["Server<br/>queue, results and logs<br/>in SQLite"]
+  CLI["holdout run / gate"] -->|HTTP| S["Server<br/>queue, results and logs<br/>in SQLite"]
   W1["Worker"] -->|claim, renew, finish| S
   W2["Worker on another machine"] -->|claim, renew, finish| S
   W1 --> C1["Sealed container per attempt"]
@@ -83,9 +85,9 @@ Output travels with the renewals, up to four times a second, so you can watch a 
 
 A worker only takes runs of the exact suite it started with, so the same tests grade every attempt. After you edit a suite, restart its workers.
 
-A submission that hangs, crashes or floods its output scores zero. If Docker or the model API fails, the job gets up to three tries and is then marked as an error. A submission that still brings the whole sandbox down on the third try scores zero as well.
+A submission that hangs, crashes or floods its output scores zero. If Docker or the model API fails, the job gets up to three tries and is then marked as an error. A submission that still brings the whole sandbox down on the third try scores zero as well. The gate refuses a run with errors, so a missing result can't hide a failure.
 
-Intervals are calculated over tasks, because attempts at the same task tend to pass or fail together.
+The gate also exits 1 if the candidate failed, even once, a task the baseline passed on every attempt. A better average doesn't change that. Intervals are calculated over tasks, because attempts at the same task tend to pass or fail together.
 
 ## The sandbox
 

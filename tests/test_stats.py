@@ -12,3 +12,26 @@ def test_interval_widens_with_fewer_tasks():
     few, many = stats.interval([1, 0] * 3), stats.interval([1, 0] * 100)
     assert few[1] - few[0] > 3 * (many[1] - many[0])
     assert many == pytest.approx((0.43, 0.57), abs=0.01)
+
+
+def fake(results, state="done"):
+    return {"suite": "s", "jobs": [
+        {"task": t, "attempt": i, "state": state, "reward": r} for t, rs in results.items() for i, r in enumerate(rs)]}
+
+
+def test_a_better_average_does_not_excuse_a_regression():
+    v = stats.compare(fake({"a": [1, 1], "b": [0, 0], "c": [0, 0]}), fake({"a": [1, 0], "b": [1, 1], "c": [1, 1]}))
+    assert v.candidate > v.base
+    assert not v.ship
+    assert v.regressions == [("a", 1.0, 0.5)]
+
+
+def test_a_flaky_baseline_task_is_not_a_regression():
+    assert stats.compare(fake({"a": [1, 0], "b": [1, 1]}), fake({"a": [0, 0], "b": [1, 1]})).ship
+
+
+def test_unfinished_runs_cannot_ship():
+    good = fake({"a": [1]})
+    broken = fake({"a": [1]})
+    broken["jobs"].append({"task": "b", "attempt": 0, "state": "error", "reward": None})
+    assert not stats.compare(good, broken).ship

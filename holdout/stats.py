@@ -1,9 +1,10 @@
-"""Score runs."""
+"""Score runs and decide whether a candidate may replace a baseline."""
 
 from __future__ import annotations
 
 import random
 from collections import defaultdict
+from dataclasses import dataclass, field
 
 
 def rates(run: dict) -> dict[str, float]:
@@ -39,3 +40,40 @@ def interval(values: list[float], *, floor: float = 0, rounds: int = 10_000, see
         return max(floor, values[0] - slack), min(1, values[0] + slack)
     means = sorted(sum(rng.choices(values, k=n)) / n for _ in range(rounds))
     return means[int(rounds * 0.025)], means[int(rounds * 0.975) - 1]
+
+
+@dataclass
+class Verdict:
+    ship: bool
+    base: float
+    candidate: float
+    change: float
+    low: float
+    high: float
+    regressions: list[tuple[str, float, float]]
+    fixes: list[tuple[str, float, float]]
+    blockers: list[str] = field(default_factory=list)
+
+
+def compare(base: dict, candidate: dict) -> Verdict:
+    """Block a release on any regression: a task the baseline always passed and the
+    candidate failed at least once. A better average doesn't make up for it."""
+    if base["suite"] != candidate["suite"]:
+        raise ValueError("these runs used different versions of the suite")
+    a, b = rates(base), rates(candidate)
+    shared = sorted(a.keys() & b.keys())
+    if not shared:
+        raise ValueError("these runs have no finished tasks in common")
+    blockers = [f"baseline incomplete: {p}" for p in problems(base)] + [f"candidate incomplete: {p}" for p in problems(candidate)]
+    if a.keys() != b.keys():
+        blockers.append("the runs cover different tasks")
+    regressions = [(t, a[t], b[t]) for t in shared if a[t] == 1 and b[t] < 1]
+    if regressions:
+        blockers.append(f"{len(regressions)} regression{'s' * (len(regressions) > 1)}")
+    changes = [b[t] - a[t] for t in shared]
+    low, high = interval(changes, floor=-1)
+    mean = lambda d: sum(d[t] for t in shared) / len(shared)
+    return Verdict(
+        ship=not blockers, base=mean(a), candidate=mean(b), change=mean(b) - mean(a), low=low, high=high,
+        regressions=regressions, fixes=[(t, a[t], b[t]) for t in shared if a[t] < b[t]], blockers=blockers,
+    )
