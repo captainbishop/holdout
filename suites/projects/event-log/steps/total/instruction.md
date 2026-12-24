@@ -1,0 +1,1 @@
+Now write a program to `/app/totals.py` that uses `read` from `events.py`. It reads a log from standard input and prints `kind total` for each kind, one per line, in alphabetical order. For an empty log, print nothing.

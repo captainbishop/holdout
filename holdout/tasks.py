@@ -2,7 +2,9 @@
 
     task.toml  instruction.md  environment/  tests/test.sh  solution/solve.sh
 
-`submission` under `[metadata]` names the files the answer is made of, relative to /app.
+A task with several steps has an instruction.md, tests/ and solution/ for each one in
+steps/<name>/. `submission` under `[metadata]` names the files the answer to a step is
+made of, relative to /app.
 """
 
 from __future__ import annotations
@@ -23,30 +25,39 @@ from .sandbox import File, Limits
 SETTINGS = {
     "the top level": {
         "schema_version", "version", "source", "task", "metadata", "agent", "artifacts",
-        "environment", "verifier", "solution",
+        "environment", "verifier", "solution", "steps", "multi_step_reward_strategy",
     },
     "[environment]": {
         "docker_image", "build_timeout_sec", "cpus", "memory_mb", "storage_mb", "os", "workdir",
     },
     "[verifier]": {"timeout_sec"},
     "[solution]": set(),
+    "[[steps]]": {"name", "agent", "verifier", "min_reward", "artifacts"},
+    "[steps.verifier]": {"timeout_sec"},
 }
 IMAGE = re.compile(r"\w[\w./:@-]*")
+STEP = re.compile(r"\w[\w.-]*")
 
 
 @dataclass(frozen=True)
 class Step:
-    """An instruction and its tests."""
+    """One instruction and its tests. `name` is empty when the task has a single step."""
 
-    path: Path
+    name: str
+    folders: tuple[Path, ...]
     instruction: str
     submission: tuple[str, ...]
     seconds: float
+    min_reward: float = 0
 
     def files(self, kind: str) -> dict[str, File]:
-        """Read the files in tests/ or solution/."""
-        root = self.path / kind
-        return {p.relative_to(root).as_posix(): File(p.read_bytes()) for p in sorted(root.rglob("*")) if p.is_file()}
+        """Read tests/, solution/ or workdir/, with the step's own files replacing shared ones."""
+        found = {}
+        for root in (folder / kind for folder in self.folders):
+            for path in sorted(root.rglob("*")):
+                if path.is_file():
+                    found[path.relative_to(root).as_posix()] = File(path.read_bytes())
+        return found
 
 
 @dataclass(frozen=True)
@@ -56,6 +67,7 @@ class Task:
     steps: tuple[Step, ...]
     limits: Limits
     prebuilt: str | None = None
+    last_step_only: bool = False
     submission_is_data: bool = False
     version: str = ""
 
@@ -108,12 +120,37 @@ def _limit(table: dict, key: str, default: float) -> float:
     return value
 
 
-def _submission(wanted: object) -> tuple[str, ...]:
-    """Read `submission`: a file, or a list of files."""
+def _submission(wanted: object, step: str) -> tuple[str, ...]:
+    """Read `submission`: a file, a list of files, or a table with one of those for each step."""
+    if isinstance(wanted, dict):
+        wanted = wanted.get(step)
     names = tuple([wanted] if isinstance(wanted, str) else wanted or ())
     if not names or any(not n or n.startswith("/") or ".." in Path(n).parts for n in names):
         raise ValueError("`submission` under [metadata] must name one or more files relative to /app")
     return names
+
+
+def _steps(path: Path, config: dict) -> list[Step]:
+    wanted, verifier = config.get("metadata", {}).get("submission"), _check(config.get("verifier", {}), "[verifier]")
+    listed = config.get("steps") or [{"name": ""}]
+    steps = []
+    for item in listed:
+        name, own = item["name"], _check(_check(item, "[[steps]]").get("verifier", {}), "[steps.verifier]")
+        if "steps" in config and not STEP.fullmatch(name):
+            raise ValueError(f"a step can't be named {name!r}")
+        folder = path / "steps" / name if name else path
+        least = item.get("min_reward") or 0
+        steps.append(Step(
+            name=name,
+            folders=(path, folder) if name else (path,),
+            instruction=(folder / "instruction.md").read_text(),
+            submission=_submission(wanted, name),
+            seconds=_limit({**verifier, **own}, "timeout_sec", 60),
+            min_reward=float(least["reward"] if isinstance(least, dict) else least),
+        ))
+        if "test.sh" not in steps[-1].files("tests"):
+            raise ValueError(f"{'step ' + name + ': ' if name else ''}tests/test.sh is missing")
+    return steps
 
 
 def _load(path: Path) -> Task:
@@ -127,25 +164,19 @@ def _load(path: Path) -> Task:
         raise ValueError("tasks run on Linux, in /app")
     if "docker_image" in env and not IMAGE.fullmatch(env["docker_image"]):
         raise ValueError(f"{env['docker_image']!r} isn't the name of an image")
-    step = Step(
-        path=path,
-        instruction=(path / "instruction.md").read_text(),
-        submission=_submission(meta.get("submission")),
-        seconds=_limit(_check(config.get("verifier", {}), "[verifier]"), "timeout_sec", 60),
-    )
-    if "test.sh" not in step.files("tests"):
-        raise ValueError("tests/test.sh is missing")
+    steps = _steps(path, config)
     return Task(
         name=path.name,
         path=path,
-        steps=(step,),
+        steps=tuple(steps),
         limits=Limits(
-            seconds=step.seconds,
+            seconds=max(s.seconds for s in steps),
             memory_mb=int(_limit(env, "memory_mb", 256)),
             cpus=_limit(env, "cpus", 1),
             scratch_mb=int(_limit(env, "storage_mb", 64)),
         ),
         prebuilt=env.get("docker_image"),
+        last_step_only=config.get("multi_step_reward_strategy", "mean") == "final",
         submission_is_data=bool(meta.get("submission_is_data")),
         version=digest(path),
     )

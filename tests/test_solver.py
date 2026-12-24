@@ -11,6 +11,7 @@ from holdout.grade import attempt
 
 SUITES = Path(__file__).parent.parent / "suites"
 TASK = tasks.load(SUITES / "starter" / "merge-slots")
+STEPS = tasks.load(SUITES / "projects" / "event-log")
 
 
 @pytest.fixture
@@ -60,6 +61,15 @@ def test_a_model_is_given_the_task_and_the_key(model):
     assert (request["path"], request["auth"]) == ("/v1/chat/completions", "Bearer k")
     assert request.keys() == {"path", "auth", "model", "max_tokens", "messages", "stream"}
     assert TASK.steps[0].instruction in request["messages"][0]["content"]
+
+
+def test_later_steps_continue_the_conversation(model):
+    model.replies[:] = [(200, {}, stream(f"```python\nstep = {n}\n```")) for n in (1, 2)]
+    answer = ask(STEPS)
+    assert answer(STEPS.steps[0], {}) == {"events.py": "step = 1\n"}
+    assert answer(STEPS.steps[1], {}) == {"totals.py": "step = 2\n"}
+    assert [message["role"] for message in model.requests[1]["messages"]] == ["user", "assistant", "user"]
+    assert "step = 1" in model.requests[1]["messages"][1]["content"]
 
 
 def test_a_server_that_does_not_stream_still_works(model):

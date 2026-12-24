@@ -247,21 +247,22 @@ def test_the_gate_holds_back_a_regression(server, workers, tmp_path):
 
 
 def test_every_kind_of_answer_can_come_from_a_folder(server, tmp_path):
-    """Two attempts at a task with several files, one right and one wrong."""
+    """Two attempts at tasks with several files and several steps, one right and one wrong."""
     projects = ROOT / "suites" / "projects"
     proc = start("worker", str(projects), "--slots", "2", env=server)
     try:
         run = re.search(r"Run (\w+)", call(server, "run", str(projects), "--name", "reference")[0])[1]
         client = Client(server["HOLDOUT_URL"], "secret")
-        for name in suite(projects):
-            [answer] = client.get(f"/runs/{run}/answers/{name}/0")
-            for path, text in answer.items():
-                for folder, content in (("right", text), ("wrong", "")):
-                    target = tmp_path / folder / name / path
-                    target.parent.mkdir(parents=True, exist_ok=True)
-                    target.write_text(content)
+        for name, task in suite(projects).items():
+            for step, answer in zip(task.steps, client.get(f"/runs/{run}/answers/{name}/0")):
+                for path, text in answer.items():
+                    for folder, content in (("right", text), ("wrong", "")):
+                        target = tmp_path / folder / name / step.name / path
+                        target.parent.mkdir(parents=True, exist_ok=True)
+                        target.write_text(content)
         out, code = call(server, "run", str(projects), "--name", "both", "--submissions", str(tmp_path / "right"), str(tmp_path / "wrong"))
         assert code == 0, out
-        assert "split-bill  1/2  failed" in out
+        for line in ("event-log   1/2  read: failed", "split-bill  1/2  failed"):
+            assert line in out
     finally:
         proc.kill()

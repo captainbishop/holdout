@@ -1,8 +1,11 @@
+from pathlib import Path
+
 import pytest
 
 from holdout import tasks
 from holdout.sandbox import File, Limits
 
+SUITES = Path(__file__).parent.parent / "suites"
 TOML = """
 [metadata]
 submission = "answer.py"
@@ -31,9 +34,18 @@ def folder(tmp_path):
 def test_a_task_is_read_from_its_folder(folder):
     task = tasks.suite(folder.parent)["a-task"]
     [step] = task.steps
-    assert (step.instruction, step.submission, step.seconds) == ("Print 1.\n", ("answer.py",), 90)
+    assert (step.name, step.instruction, step.submission, step.seconds) == ("", "Print 1.\n", ("answer.py",), 90)
     assert step.files("tests") == {"test.sh": File(b"true\n")}
     assert task.limits == Limits(seconds=90, memory_mb=512, cpus=1, scratch_mb=128)
+
+
+def test_steps_share_tests_and_add_their_own():
+    task = tasks.load(SUITES / "projects" / "event-log")
+    assert [step.name for step in task.steps] == ["read", "total", "since"]
+    assert [step.submission for step in task.steps] == [("events.py",), ("totals.py",), ("totals.py",)]
+    assert [step.min_reward for step in task.steps] == [1, 0, 0]
+    assert task.steps[0].files("tests").keys() == {"test.sh", "runner.py", "check.py"}
+    assert task.steps[0].files("tests")["check.py"] != task.steps[1].files("tests")["check.py"]
 
 
 @pytest.mark.parametrize("old,new,problem", [
@@ -45,6 +57,8 @@ def test_a_task_is_read_from_its_folder(folder):
     ("storage_mb = 128", 'storage_mb = "128"', "`storage_mb` must be"),
     ("timeout_sec = 90", "timeout_sec = nan", "`timeout_sec` must be"),
     ("cpus = 1", 'docker_image = "--privileged"', "isn't the name of an image"),
+    ("storage_mb = 128", 'storage_mb = 128\n[[steps]]\nname = "../../other"', "a step can't be named"),
+    ("storage_mb = 128", 'storage_mb = 128\n[[steps]]\nname = ""', "a step can't be named"),
     ("cpus = 1", "gpus = 1", r"doesn't support `gpus` under \[environment\]"),
     ("timeout_sec = 90", "environment_mode = 'separate'", r"doesn't support `environment_mode` under \[verifier\]"),
     ("cpus = 1", 'os = "windows"', "Linux"),

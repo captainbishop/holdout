@@ -26,8 +26,7 @@ class NoAnswer(Exception):
 
 
 # Harbor also lets a test write several scores to reward.json. The one named `reward` counts.
-_TEST = """cd /app
-bash /tests/test.sh <&3
+_TEST = """bash /tests/test.sh <&3
 cd /logs/verifier
 [ -e reward.txt ] || [ ! -e reward.json ] || tr -d '\\n' < reward.json > reward.txt"""
 
@@ -40,6 +39,19 @@ class Grade:
     answers: list[Answer] = field(default_factory=list, repr=False)
 
 
+def _starting_files(task: Task, step: Step) -> tuple[dict[str, File], str]:
+    """Collect workdir/ from every step so far, and the script that runs each one's setup.sh."""
+    files, script = {}, "cd /app\n"
+    for number, past in enumerate(task.steps[: task.steps.index(step) + 1]):
+        for path, file in past.files("workdir").items() if past.name else ():
+            if path == "setup.sh":
+                files[f"/setup/{number}.sh"] = file
+                script += f"bash /setup/{number}.sh <&3 || exit 98\n"
+            else:
+                files[f"/app/{path}"] = file
+    return files, script
+
+
 def grade(
     task: Task,
     step: Step,
@@ -48,7 +60,7 @@ def grade(
     on_output: Callable[[str], None] | None = None,
     cancelled: threading.Event | None = None,
 ) -> Grade:
-    """Run a step's tests against `answer`.
+    """Run one step's tests against `answer`, the files from this step and the ones before it.
 
     Anything the submission can cause scores zero: a hang, a crash, a flood of output.
     Only a fault in the sandbox raises, so broken code can't pass itself off as an
@@ -57,13 +69,14 @@ def grade(
     # Root owns the submission but can't read it, so a test that loads it into its own
     # process gets an error. Only an unprivileged process can run it.
     mode = 0o644 if task.submission_is_data else 0o004
-    files = {f"/app/{path}": File(text.encode(), mode) for path, text in answer.items()}
+    files, script = _starting_files(task, step)
+    files |= {f"/app/{path}": File(text.encode(), mode) for path, text in answer.items()}
     files |= {f"/tests/{path}": file for path, file in step.files("tests").items()}
     image = task.image()
     result = sandbox.run(
         image,
         files,
-        _TEST,
+        script + _TEST,
         replace(task.limits, seconds=step.seconds),
         base=sandbox.starter(image),
         on_output=on_output,
@@ -88,22 +101,33 @@ def attempt(
     on_output: Callable[[str], None] | None = None,
     cancelled: threading.Event | None = None,
 ) -> Grade:
-    """Get an answer to the task and grade it."""
-    [step] = task.steps
-    try:
-        answer = solver(step, {})
-    except NoAnswer as err:
-        return Grade(0.0, str(err), 0.0, [{}])
-    return replace(grade(task, step, answer, on_output=on_output, cancelled=cancelled), answers=[answer])
+    """Take a task's steps in order, stopping early if one scores below its min_reward."""
+    files, answers, grades = {}, [], []
+    for step in task.steps:
+        try:
+            answers.append(solver(step, files))
+        except NoAnswer as err:
+            answers.append({})
+            grades.append(Grade(0.0, str(err), 0.0))
+            break
+        files = files | answers[-1]
+        grades.append(grade(task, step, files, on_output=on_output, cancelled=cancelled))
+        if grades[-1].reward < step.min_reward or (cancelled is not None and cancelled.is_set()):
+            break
+    counted = grades[-1:] if task.last_step_only else grades
+    reward = sum(g.reward for g in counted) / len(counted)
+    failed = [f"{s.name}: {g.reason}" if s.name else g.reason for s, g in zip(task.steps, grades) if g.reward < 1]
+    return Grade(reward, failed[0] if reward < 1 else "passed", sum(g.seconds for g in grades), answers)
 
 
 def reference(task: Task, step: Step, files: Answer) -> Answer:
     """Run the step's own solution and return the files it leaves in /app."""
-    before = {f"/app/{path}": File(text.encode()) for path, text in files.items()}
+    before, script = _starting_files(task, step)
+    before |= {f"/app/{path}": File(text.encode()) for path, text in files.items()}
     before |= {f"/solution/{path}": file for path, file in step.files("solution").items()}
     names = " ".join(shlex.quote(name) for name in step.submission)
     # Hex keeps an archive on the single line the sandbox returns.
-    script = f"bash /solution/solve.sh <&3 && tar -c -C /app -- {names} | od -An -v -tx1 | tr -d ' \\n' > /logs/verifier/out"
+    script += f"bash /solution/solve.sh <&3 && tar -c -C /app -- {names} | od -An -v -tx1 | tr -d ' \\n' > /logs/verifier/out"
     limits = replace(task.limits, seconds=step.seconds, output_bytes=32_000_000)
     image = task.image()
     result = sandbox.run(image, before, script, limits, base=sandbox.starter(image), reply="/logs/verifier/out")

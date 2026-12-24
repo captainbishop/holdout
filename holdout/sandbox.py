@@ -136,6 +136,7 @@ def _command(name: str, image: str, limits: Limits, script: str, reply: str) -> 
         "--tmpfs", f"/app:rw,nosuid,nodev,mode=755,{size}",
         "--tmpfs", f"/tests:rw,nosuid,nodev,mode=700,{size}",
         "--tmpfs", f"/solution:rw,nosuid,nodev,mode=700,{size}",
+        "--tmpfs", "/setup:rw,nosuid,nodev,mode=700,size=4m",
         "--tmpfs", "/logs/verifier:rw,nosuid,nodev,mode=700,size=4m",
         "--workdir", "/app", "--env", "HOME=/tmp", "--env", "PYTHONDONTWRITEBYTECODE=1",
     ]

@@ -78,15 +78,16 @@ def follow(client: Client, run: str) -> dict:
 def read_answers(folder: Path, task: tasks.Task) -> list[Answer]:
     """Read one attempt at a task from FOLDER/<task>/, laid out like /app.
 
-    A task with one file can be FOLDER/<task> with the file's extension.
+    A task with several steps has a folder for each. A task with one step and one file
+    can be FOLDER/<task> with the file's extension.
     """
     found = []
     for step in task.steps:
         short = folder / f"{task.name}{Path(step.submission[0]).suffix}"
-        if len(step.submission) == 1 and short.is_file():
+        if len(task.steps) == len(step.submission) == 1 and short.is_file():
             files = {step.submission[0]: short}
         else:
-            files = {name: folder / task.name / name for name in step.submission}
+            files = {name: folder / task.name / step.name / name for name in step.submission}
         for path in files.values():
             if not path.is_file():
                 raise SystemExit(f"{path} is missing")

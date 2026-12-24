@@ -29,7 +29,7 @@ Holdout sends a model a set of tasks, runs every answer in its own sealed contai
 
 The sandbox is tested against programs that attack it. They try to kill the grader, forge the result, read the answers and use up the machine. If Docker has gVisor, a submission runs on gVisor's kernel instead of the host's. [What stops each attack](#the-sandbox)
 
-Tasks use [Harbor](https://www.harborframework.com/docs/tasks)'s folder format. An answer can be one file or several. [How to write one](#writing-a-task)
+Tasks use [Harbor](https://www.harborframework.com/docs/tasks)'s folder format. An answer can be one file or several, in one step or many. [How to write one](#writing-a-task)
 
 ## Try it
 
@@ -51,7 +51,7 @@ holdout gate <baseline run> <candidate run>
 
 The default API is Fireworks. To use another, set `HOLDOUT_MODEL_URL` on the worker. When the API is busy, the worker waits and asks again for up to ten minutes. A model gets up to 16,384 tokens for each reply, thinking included. If it runs out, the answer scores zero and `holdout show` says why. To give it more, use `--max-tokens`.
 
-To grade files you already have, put them in a folder, name each one after its task, such as `merge-slots.py`, and pass the folder with `--submissions`. A task with several files gets a subfolder instead, laid out like `/app`. Every folder you pass is one attempt.
+To grade files you already have, put them in a folder, name each one after its task, such as `merge-slots.py`, and pass the folder with `--submissions`. A task with several files gets a subfolder instead, laid out like `/app`, and a task with steps has one of those for each step. Every folder you pass is one attempt.
 
 ## Commands
 
@@ -67,7 +67,7 @@ To grade files you already have, put them in a folder, name each one after its t
 ## Suites
 
 - `suites/starter` has six small Python programs to write, each graded on cases the submission can't read.
-- `suites/projects` has a larger task, which finishes a package that already has files in it.
+- `suites/projects` has two larger tasks. One finishes a package that already has files in it, and one builds a program over three steps.
 
 ## How it works
 
@@ -121,6 +121,7 @@ submission = ["bill/split.py", "bill/report.py"]
 ```
 
 - Files that the image has in `/app` are there when the submission runs. `suites/projects/split-bill` is an example.
+- `[[steps]]` works as in Harbor, with `min_reward`, `workdir/` and either way of combining the scores. The model sees its earlier answers, and the files carry over. See `suites/projects/event-log`.
 - There is no network, even while the tests run.
 
 Test the submission from outside, by running it as an unprivileged process and checking what it prints. A test that imports it gets a permission error, because imported code could change the score. If the answer is data and is never run, set `submission_is_data = true` next to `submission` and the tests can read it.

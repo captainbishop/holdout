@@ -91,6 +91,43 @@ def test_only_a_sensible_reward_counts(folder, script, expected):
     assert (result.reward, result.reason) == expected
 
 
+def test_a_failed_threshold_stops_the_task():
+    task, asked = PROJECTS["event-log"], []
+
+    def wrong(step, files):
+        asked.append(step.name)
+        return dict.fromkeys(step.submission, "def read(lines): return []")
+
+    result = attempt(task, wrong)
+    assert (result.reward, result.reason, asked) == (0, "read: failed", ["read"])
+
+
+def test_steps_are_averaged_or_the_last_one_counts():
+    task = PROJECTS["event-log"]
+
+    def fails_the_second(step, files):
+        return dict.fromkeys(step.submission, "") if step.name == "total" else reference(task, step, files)
+
+    result = attempt(task, fails_the_second)
+    assert (round(result.reward, 3), result.reason) == (0.667, "total: failed")
+    assert [list(answer) for answer in result.answers] == [["events.py"], ["totals.py"], ["totals.py"]]
+    assert attempt(dataclasses.replace(task, last_step_only=True), fails_the_second).reward == 1
+
+
+def test_each_step_can_bring_files_and_a_setup_script(tmp_path):
+    folder = tmp_path / "task"
+    shutil.copytree(PROJECTS["event-log"].path, folder)
+    for step, letter in (("read", "a"), ("total", "b")):
+        work = folder / "steps" / step / "workdir"
+        work.mkdir()
+        (work / f"{letter}.txt").write_text(letter)
+        (work / "setup.sh").write_text(f"cat {letter}.txt >> /app/all.txt")
+    (folder / "tests" / "test.sh").write_text("cat /app/all.txt; echo; echo 1 > /logs/verifier/reward.txt")
+    lines = []
+    assert grade(tasks.load(folder), "", on_output=lines.append).reward == 1
+    assert "".join(lines).split() == ["a", "ab", "ab"]
+
+
 def test_check_finds_a_reference_solution_that_fails(tmp_path, capsys):
     for name in ("merge-slots", "sol-amounts"):
         shutil.copytree(STARTER[name].path, tmp_path / name)

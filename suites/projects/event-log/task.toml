@@ -1,0 +1,29 @@
+schema_version = "1.4"
+multi_step_reward_strategy = "mean"
+
+[task]
+name = "holdout/event-log"
+description = "Read, total and filter an event log, one step at a time"
+
+[metadata.submission]
+read = "events.py"
+total = "totals.py"
+since = "totals.py"
+
+[verifier]
+timeout_sec = 60
+
+[environment]
+cpus = 1
+memory_mb = 256
+storage_mb = 64
+
+[[steps]]
+name = "read"
+min_reward = 1
+
+[[steps]]
+name = "total"
+
+[[steps]]
+name = "since"
