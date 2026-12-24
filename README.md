@@ -13,6 +13,7 @@
   <a href="#try-it">Try it</a> ·
   <a href="#commands">Commands</a> ·
   <a href="#suites">Suites</a> ·
+  <a href="#how-it-works">How it works</a> ·
   <a href="#the-sandbox">Sandbox</a> ·
   <a href="#writing-a-task">Writing a task</a> ·
   <a href="#tests">Tests</a>
@@ -46,6 +47,10 @@ holdout check suites/starter
 ## Suites
 
 - `suites/starter` has six small Python programs to write, each graded on cases the submission can't read.
+
+## How it works
+
+A worker holds a job on a 15-second lease and keeps renewing it. If the worker dies, the lease runs out and another worker takes the job. Each claim has its own token, so a worker that comes back late can't overwrite the new result.
 
 ## The sandbox
 

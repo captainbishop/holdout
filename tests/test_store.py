@@ -1,0 +1,128 @@
+import threading
+
+import pytest
+
+from holdout.store import Store
+
+
+class Clock:
+    now = 1000.0
+
+    def __call__(self):
+        return self.now
+
+
+@pytest.fixture
+def clock():
+    return Clock()
+
+
+@pytest.fixture
+def store(tmp_path, clock):
+    store = Store(str(tmp_path / "t.db"), lease=10, max_tries=3, clock=clock)
+    yield store
+    store.close()
+
+
+@pytest.fixture
+def stores(tmp_path):
+    stores = [Store(str(tmp_path / "c.db")) for _ in range(4)]
+    yield stores
+    for store in stores:
+        store.close()
+
+
+def new(store, tasks=("a",), attempts=1):
+    return store.create("r", "s", list(tasks), attempts, {"kind": "reference"})
+
+
+def test_a_dead_workers_job_moves_on_and_its_late_result_is_refused(store, clock):
+    run = new(store)
+    first = store.claim("w1", "s")
+    assert store.claim("w2", "s") is None
+    clock.now += 11
+    second = store.claim("w2", "s")
+    assert second["id"] == first["id"]
+    assert not store.renew(first["id"], first["token"], "stale text")
+    assert not store.finish(first["id"], first["token"], 1, "passed", 1, [{"a.py": "late"}])
+    assert store.finish(second["id"], second["token"], 0, "failed", 1, [{"a.py": "kept"}])
+    [job] = store.run(run)["jobs"]
+    assert (job["reward"], job["worker"], job["tries"]) == (0, "w2", 2)
+    assert store.logs(run) == []
+    assert store.answers(run, "a", 0) == [{"a.py": "kept"}]
+
+
+def test_a_reader_sees_what_the_next_worker_prints(store, clock):
+    run = new(store)
+    first = store.claim("w1", "s")
+    store.renew(first["id"], first["token"], "one")
+    store.renew(first["id"], first["token"], "two")
+    last = store.logs(run)[-1]["seq"]
+    clock.now += 11
+    second = store.claim("w2", "s")
+    store.renew(second["id"], second["token"], "three")
+    assert [line["text"] for line in store.logs(run, last)] == ["three"]
+
+
+def test_renewing_keeps_the_job(store, clock):
+    new(store)
+    job = store.claim("w1", "s")
+    for _ in range(5):
+        clock.now += 8
+        assert store.renew(job["id"], job["token"])
+    assert store.claim("w2", "s") is None
+
+
+def test_a_job_that_keeps_killing_workers_becomes_an_error(store, clock):
+    run = new(store)
+    for last in (False, False, True):
+        assert store.claim("w", "s")["last_try"] is last
+        clock.now += 11
+    assert store.claim("w", "s") is None
+    assert store.run(run)["jobs"][0]["state"] == "error"
+
+
+def test_faults_are_retried_then_reported(store):
+    run = new(store)
+    for expected in ("queued", "queued", "error"):
+        job = store.claim("w", "s")
+        assert store.fail(job["id"], job["token"], "docker is down")
+        assert store.run(run)["jobs"][0]["state"] == expected
+
+
+def test_workers_only_get_jobs_for_the_suite_they_hold(store):
+    new(store)
+    assert store.claim("w", "another version") is None
+
+
+def test_no_job_is_handed_out_twice(stores):
+    new(stores[0], tasks=[f"t{i}" for i in range(50)], attempts=4)
+    got, lock = [], threading.Lock()
+
+    def drain(s):
+        while job := s.claim("w", "s"):
+            with lock:
+                got.append(job["id"])
+
+    threads = [threading.Thread(target=drain, args=(s,)) for s in stores for _ in range(2)]
+    [t.start() for t in threads]
+    [t.join() for t in threads]
+    assert len(got) == len(set(got)) == 200
+
+
+def test_asking_twice_for_the_same_run_queues_it_once(store):
+    for _ in range(2):
+        store.create("r", "s", ["a", "b"], 2, {"kind": "reference"}, run="same")
+    assert len(store.run("same")["jobs"]) == 4
+    assert [run["id"] for run in store.runs()] == ["same"]
+
+
+def test_a_large_run_is_queued_in_one_go(store):
+    run = store.create("r", "s", [f"t{n}" for n in range(30)], 50, {"kind": "reference"})
+    assert len(store.run(run)["jobs"]) == 1500
+    assert store.claim("w", "s")["task"] == "t0"
+
+
+def test_given_answers_are_dealt_out_by_attempt(store):
+    store.create("r", "s", ["a"], 3, {"kind": "given"}, {"a": [[{"x": "1"}], [{"x": "2"}]]})
+    assert [store.claim("w", "s")["answers"] for _ in range(3)] == [[{"x": "1"}], [{"x": "2"}], [{"x": "1"}]]
