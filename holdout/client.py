@@ -33,3 +33,6 @@ class Client:
 
     def post(self, path: str, body: dict):
         return self.call("POST", path, body)
+
+    def delete(self, path: str):
+        return self.call("DELETE", path)

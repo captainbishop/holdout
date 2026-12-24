@@ -63,6 +63,7 @@ To grade files you already have, put them in a folder, name each one after its t
 | `holdout check SUITE` | Tests the suite itself. Reference solutions must pass and empty files must fail. |
 | `holdout worker SUITE` | Runs jobs from the queue. Start one on each machine. |
 | `holdout serve` | Holds the queue, the results and the logs. |
+| `holdout token add NAME` | Gives a worker a token of its own, which you can take away. |
 
 ## Suites
 
@@ -139,9 +140,10 @@ Holdout refuses a task that needs something it doesn't have, such as a GPU, an M
 ```bash
 export HOLDOUT_TOKEN=$(openssl rand -hex 32)
 holdout serve --host 0.0.0.0 --cert cert.pem --key key.pem
+holdout token add worker-1    # prints a token for one worker
 ```
 
-On each worker, set `HOLDOUT_URL` to the server's address and `HOLDOUT_TOKEN` to the same token, and keep a copy of the suite. If your certificate is self-signed, set `HOLDOUT_CA` to its file.
+On each worker, set `HOLDOUT_URL` to the server's address and `HOLDOUT_TOKEN` to that worker's token, and keep a copy of the suite. A worker's token lets it take jobs and report results, and nothing else. `holdout token remove worker-1` ends it at once. If your certificate is self-signed, set `HOLDOUT_CA` to its file.
 
 One server keeps everything in a SQLite file, and workers wait if it restarts.
 

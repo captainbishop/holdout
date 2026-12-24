@@ -14,6 +14,7 @@ from .store import Store
 
 MAX_BODY = 16_000_000
 LOOPBACK = {"127.0.0.1", "localhost", "::1"}
+NAME = re.compile(r"[\w.-]{1,64}")
 log = logging.getLogger("holdout")
 
 
@@ -33,25 +34,38 @@ def _create(store: Store, body: dict) -> dict:
     return {"id": store.create(str(body["name"]), body["suite"], tasks, attempts, solver, given, run)}
 
 
-def routes(store: Store) -> list:
+def _add_worker(store: Store, body: dict) -> dict:
+    if not NAME.fullmatch(body["name"]):
+        raise ValueError("a worker's name is made of letters, digits, dots and dashes")
+    return {"token": store.add_worker(body["name"])}
+
+
+def routes(store: Store) -> tuple[list, list]:
+    """Return what a worker may do, and what only the owner may do."""
     def run(m, q, b):
         found = store.run(m[1])
         return (200, found) if found else (404, {"error": "no such run"})
 
-    return [
+    worker = [
         ("GET", r"/pending/(\w+)", lambda m, q, b: (200, store.pending(m[1]))),
         ("POST", r"/claim", lambda m, q, b: (200, store.claim(b["worker"], b["suite"]))),
         ("POST", r"/jobs/(\d+)/renew", lambda m, q, b: (200, store.renew(int(m[1]), b["token"], b.get("text", "")))),
         ("POST", r"/jobs/(\d+)/finish", lambda m, q, b: (200, store.finish(
             int(m[1]), b["token"], float(b["reward"]), b["reason"], float(b["seconds"]), b["answers"]))),
         ("POST", r"/jobs/(\d+)/fail", lambda m, q, b: (200, store.fail(int(m[1]), b["token"], b["reason"]))),
+    ]
+    owner = [
         ("GET", r"/runs", lambda m, q, b: (200, store.runs())),
         ("POST", r"/runs", lambda m, q, b: (201, _create(store, b))),
         ("GET", r"/runs/(\w+)", run),
         ("POST", r"/runs/(\w+)/cancel", lambda m, q, b: (200, store.cancel(m[1]))),
         ("GET", r"/runs/(\w+)/logs", lambda m, q, b: (200, store.logs(m[1], int(q.get("after", ["0"])[0])))),
         ("GET", r"/runs/(\w+)/answers/([\w.-]+)/(\d+)", lambda m, q, b: (200, store.answers(m[1], m[2], int(m[3])))),
+        ("GET", r"/workers", lambda m, q, b: (200, store.workers())),
+        ("POST", r"/workers", lambda m, q, b: (201, _add_worker(store, b))),
+        ("DELETE", r"/workers/([\w.-]+)", lambda m, q, b: (200, store.remove_worker(m[1]))),
     ]
+    return worker, owner
 
 
 def make(
@@ -62,7 +76,7 @@ def make(
         raise SystemExit("Set HOLDOUT_TOKEN before listening on an address other machines can reach.")
     if host not in LOOPBACK and not cert and not plain_http:
         raise SystemExit("Other machines need HTTPS: pass --cert and --key, or --plain-http on a network you trust.")
-    table = [(method, re.compile(path + r"\Z"), handler) for method, path, handler in routes(store)]
+    for_worker, for_owner = ([(method, re.compile(path + r"\Z"), handler) for method, path, handler in table] for table in routes(store))
 
     class Handler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
@@ -71,16 +85,19 @@ def make(
         def handle_any(self) -> None:
             url = urlsplit(self.path)
             given = self.headers.get("Authorization", "").removeprefix("Bearer ")
-            known = not token or hmac.compare_digest(given.encode(), token.encode())
+            owner = not token or hmac.compare_digest(given.encode(), token.encode())
             try:
                 length = max(0, int(self.headers.get("Content-Length") or 0))
+                known = owner or (given and store.knows(given))
                 if not known or length > MAX_BODY:
                     # Take in a little, or the client sees a dropped connection and not the reply.
                     self.rfile.read(min(length, 65536))
                     return self.reply(*((413, {"error": "too large"}) if known else (401, {"error": "bad token"})), close=True)
                 raw = self.rfile.read(length)
-                for method, path, handler in table:
+                for method, path, handler in for_worker + for_owner:
                     if method == self.command and (match := path.match(url.path)):
+                        if not owner and (method, path, handler) not in for_worker:
+                            return self.reply(403, {"error": "a worker's token can't do this"})
                         return self.reply(*handler(match, parse_qs(url.query), json.loads(raw or b"{}")))
                 self.reply(404, {"error": "not found"})
             except (KeyError, TypeError, ValueError, AttributeError) as err:
@@ -88,7 +105,7 @@ def make(
             except OSError:
                 self.close_connection = True
 
-        do_GET = do_POST = handle_any
+        do_GET = do_POST = do_DELETE = handle_any
 
         def reply(self, status: int, body: object, close: bool = False) -> None:
             data = json.dumps(body).encode()

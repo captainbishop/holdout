@@ -54,6 +54,24 @@ def test_a_stranger_cannot_make_the_server_read_forever(start):
         assert b" 401 " in stranger.recv(1000)
 
 
+def test_a_workers_token_only_lets_it_work(start):
+    url = start()
+    owner = Client(url, "secret")
+    run = owner.post("/runs", RUN)["id"]
+    worker = Client(url, owner.post("/workers", {"name": "lagos-1"})["token"])
+    job = worker.post("/claim", {"worker": "w", "suite": "s"})
+    assert worker.post(f"/jobs/{job['id']}/renew", {"token": job["token"]})
+    for forbidden in ("/runs", f"/runs/{run}", f"/runs/{run}/logs", f"/runs/{run}/answers/a/0", "/workers"):
+        with pytest.raises(ApiError, match="403"):
+            worker.get(forbidden)
+    with pytest.raises(ApiError, match="403"):
+        worker.post("/runs", RUN)
+
+    assert owner.delete("/workers/lagos-1")
+    with pytest.raises(ApiError, match="401"):
+        worker.post("/claim", {"worker": "w", "suite": "s"})
+
+
 @pytest.mark.parametrize("options,problem", [
     ({"token": None}, "HOLDOUT_TOKEN"), ({"token": "secret"}, "HTTPS"), ({"token": None, "plain_http": True}, "HOLDOUT_TOKEN"),
 ])

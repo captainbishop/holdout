@@ -246,6 +246,20 @@ def test_the_gate_holds_back_a_regression(server, workers, tmp_path):
     assert call(server, "gate", good, good)[1] == 0
 
 
+def test_a_worker_can_use_its_own_token(server):
+    token = call(server, "token", "add", "lagos-1")[0].strip()
+    assert "lagos-1  added" in call(server, "token", "list")[0]
+    proc = start("worker", str(SUITE), "--slots", "2", env={**server, "HOLDOUT_TOKEN": token})
+    try:
+        out, code = call(server, "run", str(SUITE), "--name", "reference")
+        assert code == 0 and "100% average pass rate" in out
+        assert "a worker's token can't do this" in call({**server, "HOLDOUT_TOKEN": token}, "list")[0]
+        call(server, "token", "remove", "lagos-1")
+        assert "bad token" in call({**server, "HOLDOUT_TOKEN": token}, "list")[0]
+    finally:
+        proc.kill()
+
+
 def test_every_kind_of_answer_can_come_from_a_folder(server, tmp_path):
     """Two attempts at tasks with several files and several steps, one right and one wrong."""
     projects = ROOT / "suites" / "projects"

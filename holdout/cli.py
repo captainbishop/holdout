@@ -169,6 +169,19 @@ def cmd_gate(args) -> int:
     return 0 if v.ship else 1
 
 
+def cmd_token(args) -> int:
+    if args.action == "list":
+        for w in args.client.get("/workers"):
+            print(f"{w['name']}  added {when(w['created'])}")
+    elif not args.name:
+        raise SystemExit(f"holdout token {args.action} needs a worker's name")
+    elif args.action == "add":
+        print(args.client.post("/workers", {"name": args.name})["token"])
+    elif not args.client.delete(f"/workers/{args.name}"):
+        raise SystemExit(f"there is no worker called {args.name}")
+    return 0
+
+
 def cmd_check(args) -> int:
     """Every reference solution must pass, and empty files must fail."""
     bad = 0
@@ -223,6 +236,9 @@ def main(argv: list[str] | None = None) -> int:
     p = add("gate", cmd_gate, "compare two runs and exit 1 if the candidate shouldn't ship")
     p.add_argument("baseline")
     p.add_argument("candidate")
+    p = add("token", cmd_token, "give a worker its own token, or take it away")
+    p.add_argument("action", choices=("add", "list", "remove"))
+    p.add_argument("name", nargs="?")
     p = add("check", cmd_check, "check that reference solutions pass and empty files fail")
     p.add_argument("suite")
     p.add_argument("--runtime", help="container runtime; the default is gVisor (runsc) if Docker has it")

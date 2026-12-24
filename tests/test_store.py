@@ -137,3 +137,12 @@ def test_a_large_run_is_queued_in_one_go(store):
 def test_given_answers_are_dealt_out_by_attempt(store):
     store.create("r", "s", ["a"], 3, {"kind": "given"}, {"a": [[{"x": "1"}], [{"x": "2"}]]})
     assert [store.claim("w", "s")["answers"] for _ in range(3)] == [[{"x": "1"}], [{"x": "2"}], [{"x": "1"}]]
+
+
+def test_a_worker_is_known_by_its_token_until_it_is_removed(store):
+    token = store.add_worker("lagos-1")
+    assert store.knows(token) and not store.knows("guess")
+    assert token not in str(store.workers())
+    with pytest.raises(ValueError, match="already a worker called lagos-1"):
+        store.add_worker("lagos-1")
+    assert store.remove_worker("lagos-1") and not store.knows(token)

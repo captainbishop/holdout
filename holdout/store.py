@@ -1,4 +1,4 @@
-"""Runs, jobs and logs in SQLite.
+"""Runs, jobs, logs and worker tokens in SQLite.
 
 A worker holds a job on a short lease and must keep renewing it. If the worker dies,
 the lease runs out and another worker takes the job. Each claim issues a new token,
@@ -8,6 +8,7 @@ overwrite the result of the worker that replaced it.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import secrets
 import sqlite3
@@ -36,6 +37,9 @@ CREATE TABLE IF NOT EXISTS logs (
     seq INTEGER PRIMARY KEY AUTOINCREMENT, job INTEGER NOT NULL REFERENCES jobs(id), at REAL NOT NULL, text TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS logs_job ON logs(job, seq);
+CREATE TABLE IF NOT EXISTS workers (
+    name TEXT PRIMARY KEY, token TEXT NOT NULL UNIQUE, created REAL NOT NULL
+);
 """
 
 
@@ -60,6 +64,10 @@ class Sqlite:
 
     def close(self) -> None:
         self._db.close()
+
+
+def _hash(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
 
 
 class Store:
@@ -174,3 +182,19 @@ class Store:
     def answers(self, run: str, task: str, attempt: int) -> list | None:
         found = self._read("SELECT answers FROM jobs WHERE run = ? AND task = ? AND attempt = ?", (run, task, attempt))
         return json.loads(found[0]["answers"] or "null") if found else None
+
+    def add_worker(self, name: str) -> str:
+        """Create a token for a worker. Only its hash is kept, so this is the one time it's visible."""
+        token = secrets.token_urlsafe(32)
+        if not self._change("INSERT INTO workers VALUES (?, ?, ?) ON CONFLICT DO NOTHING", (name, _hash(token), self.clock())):
+            raise ValueError(f"there is already a worker called {name}")
+        return token
+
+    def remove_worker(self, name: str) -> bool:
+        return self._change("DELETE FROM workers WHERE name = ?", (name,))
+
+    def workers(self) -> list[dict]:
+        return self._read("SELECT name, created FROM workers ORDER BY name")
+
+    def knows(self, token: str) -> bool:
+        return bool(self._read("SELECT 1 AS found FROM workers WHERE token = ?", (_hash(token),)))
