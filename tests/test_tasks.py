@@ -1,0 +1,74 @@
+import pytest
+
+from holdout import tasks
+from holdout.sandbox import File, Limits
+
+TOML = """
+[metadata]
+submission = "answer.py"
+
+[verifier]
+timeout_sec = 90
+
+[environment]
+cpus = 1
+memory_mb = 512
+storage_mb = 128
+"""
+
+
+@pytest.fixture
+def folder(tmp_path):
+    root = tmp_path / "a-task"
+    for name, text in {
+        "task.toml": TOML, "instruction.md": "Print 1.\n", "tests/test.sh": "true\n", "environment/Dockerfile": "NOT A DOCKERFILE\n",
+    }.items():
+        (root / name).parent.mkdir(parents=True, exist_ok=True)
+        (root / name).write_text(text)
+    return root
+
+
+def test_a_task_is_read_from_its_folder(folder):
+    task = tasks.suite(folder.parent)["a-task"]
+    [step] = task.steps
+    assert (step.instruction, step.submission, step.seconds) == ("Print 1.\n", "answer.py", 90)
+    assert step.files("tests") == {"test.sh": File(b"true\n")}
+    assert task.limits == Limits(seconds=90, memory_mb=512, cpus=1, scratch_mb=128)
+
+
+@pytest.mark.parametrize("old,new,problem", [
+    ('"answer.py"', '""', "`submission`"),
+    ('"answer.py"', '"/etc/passwd"', "`submission`"),
+    ('"answer.py"', '"../answer.py"', "`submission`"),
+    ("memory_mb = 512", "memory_mb = 0", "`memory_mb` must be a number above zero"),
+    ("cpus = 1", "cpus = -1", "`cpus` must be"),
+    ("storage_mb = 128", 'storage_mb = "128"', "`storage_mb` must be"),
+    ("timeout_sec = 90", "timeout_sec = nan", "`timeout_sec` must be"),
+    ("cpus = 1", 'docker_image = "--privileged"', "isn't the name of an image"),
+    ("cpus = 1", "gpus = 1", r"doesn't support `gpus` under \[environment\]"),
+    ("timeout_sec = 90", "environment_mode = 'separate'", r"doesn't support `environment_mode` under \[verifier\]"),
+    ("cpus = 1", 'os = "windows"', "Linux"),
+])
+def test_what_cannot_be_honoured_is_refused(folder, old, new, problem):
+    (folder / "task.toml").write_text(TOML.replace(old, new))
+    with pytest.raises(ValueError, match=f"a-task: .*{problem}"):
+        tasks.load(folder)
+
+
+def test_a_link_out_of_the_task_is_refused(folder):
+    (folder / "tests" / "secret").symlink_to("/etc/passwd")
+    with pytest.raises(ValueError, match="tests/secret links to a file outside the task"):
+        tasks.load(folder)
+
+
+def test_any_change_gives_the_suite_a_new_digest(folder):
+    before = tasks.digest(folder.parent)
+    (folder / "tests" / "test.sh").write_text("false\n")
+    assert tasks.digest(folder.parent) != before
+
+
+@pytest.mark.parametrize("step,image", [("build", ""), ("pull", 'docker_image = "holdout-no-such-image:0"\n')])
+def test_an_image_docker_cannot_make_is_reported(folder, step, image):
+    (folder / "task.toml").write_text(TOML + image)
+    with pytest.raises(RuntimeError, match=f"docker {step} failed"):
+        tasks.load(folder).image()

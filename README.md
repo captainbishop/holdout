@@ -4,12 +4,14 @@
 
 <p align="center">
   <a href="#the-sandbox"><img src="https://img.shields.io/badge/Sandbox-Docker%20%2B%20gVisor-246047?style=flat-square" alt="Sandboxed with Docker and gVisor"></a>
+  <a href="#writing-a-task"><img src="https://img.shields.io/badge/Tasks-Harbor%20format-394149?style=flat-square" alt="Tasks in Harbor's format"></a>
   <a href="#tests"><img src="https://img.shields.io/badge/Python-3.11%2B-394149?style=flat-square&amp;logo=python&amp;logoColor=white" alt="Python 3.11 or later"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-394149?style=flat-square" alt="MIT License"></a>
 </p>
 
 <p align="center">
   <a href="#the-sandbox">Sandbox</a> ·
+  <a href="#writing-a-task">Writing a task</a> ·
   <a href="#tests">Tests</a>
 </p>
 
@@ -20,6 +22,8 @@ To test a model that writes code, you have to run code you can't trust. It might
 Holdout sends a model a set of tasks, runs every answer in its own sealed container and grades it from outside.
 
 The sandbox is tested against programs that attack it. If Docker has gVisor, a submission runs on gVisor's kernel instead of the host's. [What stops each attack](#the-sandbox)
+
+Tasks use [Harbor](https://www.harborframework.com/docs/tasks)'s folder format. [How to write one](#writing-a-task)
 
 ## The sandbox
 
@@ -35,6 +39,20 @@ The sandbox is tested against programs that attack it. If Docker has gVisor, a s
 `tests/hostile.py` holds programs that attack the sandbox. The tests check that none of them gets out or uses up the machine.
 
 Containers normally share the host's kernel. gVisor puts its own kernel in between, and Holdout uses it whenever Docker has it. Install gVisor for any code you expect to be hostile. It can have bugs too, so for the worst code, also use machines you can throw away.
+
+## Writing a task
+
+Holdout needs one setting that Harbor doesn't have: `submission`, under `[metadata]` in `task.toml`, names the file to write.
+
+```toml
+[metadata]
+submission = "solution.py"
+```
+
+- `/app` starts empty, even if the image has files there.
+- There is no network, even while the tests run.
+
+Holdout refuses a task that needs something it doesn't have, such as a GPU, an MCP server or a separate container for the tests, and names the setting.
 
 ## Tests
 
