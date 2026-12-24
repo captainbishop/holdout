@@ -3,6 +3,7 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/captainbishop/holdout/actions/workflows/test.yml"><img src="https://github.com/captainbishop/holdout/actions/workflows/test.yml/badge.svg" alt="Test status"></a>
   <a href="#the-sandbox"><img src="https://img.shields.io/badge/Sandbox-Docker%20%2B%20gVisor-246047?style=flat-square" alt="Sandboxed with Docker and gVisor"></a>
   <a href="#checking-proofs"><img src="https://img.shields.io/badge/Proofs-Lean%204.37.1-593d8c?style=flat-square" alt="Proofs checked with Lean 4.37.1"></a>
   <a href="#writing-a-task"><img src="https://img.shields.io/badge/Tasks-Harbor%20format-394149?style=flat-square" alt="Tasks in Harbor's format"></a>
