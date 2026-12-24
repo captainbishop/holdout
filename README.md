@@ -16,6 +16,7 @@
   <a href="#how-it-works">How it works</a> ·
   <a href="#the-sandbox">Sandbox</a> ·
   <a href="#writing-a-task">Writing a task</a> ·
+  <a href="#several-machines">Several machines</a> ·
   <a href="#tests">Tests</a>
 </p>
 
@@ -43,6 +44,7 @@ holdout check suites/starter
 | Command | What it does |
 | --- | --- |
 | `holdout check SUITE` | Tests the suite itself. Reference solutions must pass and empty files must fail. |
+| `holdout serve` | Holds the queue, the results and the logs. |
 
 ## Suites
 
@@ -86,6 +88,17 @@ submission = "solution.py"
 Test the submission from outside, by running it as an unprivileged process and checking what it prints. A test that imports it gets a permission error, because imported code could change the score. If the answer is data and is never run, set `submission_is_data = true` next to `submission` and the tests can read it.
 
 Holdout refuses a task that needs something it doesn't have, such as a GPU, an MCP server or a separate container for the tests, and names the setting.
+
+## Several machines
+
+```bash
+export HOLDOUT_TOKEN=$(openssl rand -hex 32)
+holdout serve --host 0.0.0.0
+```
+
+Every client needs the server's address in `HOLDOUT_URL` and the same token in `HOLDOUT_TOKEN`. The API is plain HTTP, so put HTTPS in front of it on any network you don't control.
+
+The server keeps everything in a SQLite file.
 
 ## Tests
 

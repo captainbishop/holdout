@@ -1,11 +1,25 @@
 from __future__ import annotations
 
 import argparse
+import logging
 import os
 import sys
 
-from . import sandbox, tasks
+from . import sandbox, server, tasks
+from .client import Client
 from .grade import attempt, reference
+from .store import Store
+
+
+def cmd_serve(args) -> int:
+    store = Store(args.db, lease=args.lease)
+    web = server.make(store, args.host, args.port, os.environ.get("HOLDOUT_TOKEN"))
+    print(f"Listening on http://{args.host}:{web.server_port}", flush=True)
+    try:
+        web.serve_forever()
+    finally:
+        store.close()
+    return 0
 
 
 def cmd_check(args) -> int:
@@ -22,6 +36,7 @@ def cmd_check(args) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="holdout", description="Run evals on untrusted model code and gate releases on the results.")
+    parser.add_argument("--url", default=os.environ.get("HOLDOUT_URL", "http://127.0.0.1:8700"))
     sub = parser.add_subparsers(required=True, metavar="command")
 
     def add(name, func, text):
@@ -29,14 +44,21 @@ def main(argv: list[str] | None = None) -> int:
         p.set_defaults(func=func)
         return p
 
+    p = add("serve", cmd_serve, "start the server that holds the queue")
+    p.add_argument("--host", default="127.0.0.1")
+    p.add_argument("--port", type=int, default=8700)
+    p.add_argument("--db", default="holdout.db")
+    p.add_argument("--lease", type=float, default=15, help="seconds before a silent worker loses its job")
     p = add("check", cmd_check, "check that reference solutions pass and empty files fail")
     p.add_argument("suite")
     p.add_argument("--runtime", help="container runtime; the default is gVisor (runsc) if Docker has it")
 
     args = parser.parse_args(argv)
+    args.client = Client(args.url, os.environ.get("HOLDOUT_TOKEN"))
     if getattr(args, "runtime", None):
         os.environ["HOLDOUT_RUNTIME"] = args.runtime
         sandbox.runtime.cache_clear()
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
     try:
         return args.func(args)
     except KeyboardInterrupt:
