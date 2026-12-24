@@ -14,6 +14,7 @@ from holdout.sandbox import File, Limits
 
 FLAKY = tasks.load(Path(__file__).parent.parent / "suites" / "projects" / "flaky-service")
 IMAGE = "python:3.13-slim"
+pytestmark = pytest.mark.usefixtures("base_image")
 FETCH = """
 import json, sys, urllib.request
 found = []

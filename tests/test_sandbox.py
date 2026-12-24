@@ -10,17 +10,12 @@ from holdout import sandbox
 from holdout.sandbox import File, Limits
 
 IMAGE = "python:3.13-slim"
+pytestmark = pytest.mark.usefixtures("base_image")
 # The submission takes the place of the script, so stopping it stops the container.
 AS_NOBODY = (
     "exec python3 -c \"import os, sys; os.setgroups([]); os.setgid(65534); os.setuid(65534); "
     "os.execve(sys.executable, [sys.executable, '-I', '/app/p.py'], {})\""
 )
-
-
-@pytest.fixture(scope="module", autouse=True)
-def image():
-    if not sandbox.has(IMAGE):
-        subprocess.run(["docker", "pull", "--quiet", IMAGE], check=True)
 
 
 @pytest.mark.parametrize("attack,expected", [
