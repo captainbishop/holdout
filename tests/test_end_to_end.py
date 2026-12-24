@@ -144,6 +144,19 @@ def test_a_model_is_asked_and_its_answers_are_graded(server):
     assert [request["max_tokens"] for request in requests] == [9000] * 6
 
 
+def test_a_cancelled_run_stops_its_containers(server, workers):
+    client = Client(server["HOLDOUT_URL"], "secret")
+    run = queue(client, "while True: pass")
+    wait(lambda: client.get(f"/runs/{run}/logs"))
+    began = time.monotonic()
+    assert call(server, "cancel", run)[1] == 0
+    assert "Incomplete: 1 failed to run" in call(server, "show", run)[0]
+    again = queue(client, "pass")
+    wait(lambda: client.get(f"/runs/{again}")["jobs"][0]["state"] == "done", 20)
+    wait(lambda: not sandbox.docker("ps", "-q", "--filter", f"label={sandbox.LABEL}").stdout.strip(), 20)
+    assert time.monotonic() - began < 25
+
+
 def test_a_sandbox_that_keeps_dying_scores_zero(server, monkeypatch):
     """A submission that brings the sandbox down gets three tries, then the blame."""
     def dies(*args, **options):

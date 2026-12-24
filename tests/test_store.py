@@ -117,6 +117,17 @@ def test_asking_twice_for_the_same_run_queues_it_once(store):
     assert [run["id"] for run in store.runs()] == ["same"]
 
 
+def test_cancelling_a_run_drops_what_has_not_finished(store):
+    run = new(store, tasks=("a", "b", "c"))
+    done, held = store.claim("w", "s"), store.claim("w", "s")
+    store.finish(done["id"], done["token"], 1, "passed", 1, [])
+    assert store.cancel(run)
+    assert not store.renew(held["id"], held["token"])
+    assert store.claim("w", "s") is None
+    assert [job["reason"] for job in store.run(run)["jobs"]] == ["passed", "cancelled", "cancelled"]
+    assert not store.cancel(run)
+
+
 def test_a_large_run_is_queued_in_one_go(store):
     run = store.create("r", "s", [f"t{n}" for n in range(30)], 50, {"kind": "reference"})
     assert len(store.run(run)["jobs"]) == 1500

@@ -59,7 +59,7 @@ To grade files you already have, put them in a folder, name each one after its t
 | --- | --- |
 | `holdout run SUITE` | Queues a run for a model, for files you already have or for the reference solutions, and follows it live. |
 | `holdout gate BASELINE CANDIDATE` | Compares two runs and exits 1 if the candidate shouldn't ship, so a release script can stop there. |
-| `holdout list`, `show`, `logs` | Find a run and read its results or output. |
+| `holdout list`, `show`, `logs`, `cancel` | Find a run, read its results or output, or stop it. |
 | `holdout check SUITE` | Tests the suite itself. Reference solutions must pass and empty files must fail. |
 | `holdout worker SUITE` | Runs jobs from the queue. Start one on each machine. |
 | `holdout serve` | Holds the queue, the results and the logs. |

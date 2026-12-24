@@ -47,6 +47,7 @@ def routes(store: Store) -> list:
         ("GET", r"/runs", lambda m, q, b: (200, store.runs())),
         ("POST", r"/runs", lambda m, q, b: (201, _create(store, b))),
         ("GET", r"/runs/(\w+)", run),
+        ("POST", r"/runs/(\w+)/cancel", lambda m, q, b: (200, store.cancel(m[1]))),
         ("GET", r"/runs/(\w+)/logs", lambda m, q, b: (200, store.logs(m[1], int(q.get("after", ["0"])[0])))),
         ("GET", r"/runs/(\w+)/answers/([\w.-]+)/(\d+)", lambda m, q, b: (200, store.answers(m[1], m[2], int(m[3])))),
     ]

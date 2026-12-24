@@ -133,6 +133,12 @@ def cmd_logs(args) -> int:
     return 0
 
 
+def cmd_cancel(args) -> int:
+    if not args.client.post(f"/runs/{args.id}/cancel", {}):
+        raise SystemExit(f"run {args.id} has nothing left to cancel")
+    return 0
+
+
 def cmd_list(args) -> int:
     for r in args.client.get("/runs"):
         print(f"{r['id']}  {when(r['created'])}  {r['passed']}/{r['jobs']} passed  {r['name']}")
@@ -194,7 +200,9 @@ def main(argv: list[str] | None = None) -> int:
     source.add_argument("--model", help="ask this model for each answer")
     source.add_argument("--submissions", metavar="FOLDER", nargs="+", help="grade files you already have, one folder for each attempt")
     add("list", cmd_list, "list runs")
-    for name, func, text in (("show", cmd_show, "show a run's results"), ("logs", cmd_logs, "follow a run's output")):
+    for name, func, text in (
+        ("show", cmd_show, "show a run's results"), ("logs", cmd_logs, "follow a run's output"), ("cancel", cmd_cancel, "stop a run"),
+    ):
         add(name, func, text).add_argument("id")
     p = add("gate", cmd_gate, "compare two runs and exit 1 if the candidate shouldn't ship")
     p.add_argument("baseline")

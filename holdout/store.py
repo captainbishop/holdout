@@ -96,6 +96,12 @@ class Store:
                     tuple(value for row in part for value in row))
         return run
 
+    def cancel(self, run: str) -> bool:
+        """Drop the jobs that haven't finished. Workers notice when they next renew, and stop."""
+        return self._change(
+            "UPDATE jobs SET state = 'error', reason = 'cancelled', finished = ? WHERE run = ? AND state IN ('queued', 'leased')",
+            (self.clock(), run))
+
     def claim(self, worker: str, suite: str) -> dict | None:
         now, token = self.clock(), secrets.token_hex(16)
         with self.db.transaction() as execute:
