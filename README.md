@@ -24,7 +24,7 @@
 
 To test a model that writes code, you have to run code you can't trust. It might loop forever, fill the disk, go looking for the answers or give itself full marks. Then the next version lands with a better average, and nobody notices what it forgot how to do.
 
-Holdout sends a model a set of tasks, runs every answer in its own sealed container and grades it from outside.
+Holdout sends a model a set of tasks, runs every answer in its own sealed container and grades it from outside. Workers on as many machines as you like share one queue, stream output while the code runs, and pick up each other's jobs if one dies. [How it works](#how-it-works)
 
 The sandbox is tested against programs that attack it. They try to kill the grader, forge the result, read the answers and use up the machine. If Docker has gVisor, a submission runs on gVisor's kernel instead of the host's. [What stops each attack](#the-sandbox)
 
@@ -44,6 +44,7 @@ holdout check suites/starter
 | Command | What it does |
 | --- | --- |
 | `holdout check SUITE` | Tests the suite itself. Reference solutions must pass and empty files must fail. |
+| `holdout worker SUITE` | Runs jobs from the queue. Start one on each machine. |
 | `holdout serve` | Holds the queue, the results and the logs. |
 
 ## Suites
@@ -52,7 +53,22 @@ holdout check suites/starter
 
 ## How it works
 
+```mermaid
+flowchart LR
+  S["Server<br/>queue, results and logs<br/>in SQLite"]
+  W1["Worker"] -->|claim, renew, finish| S
+  W2["Worker on another machine"] -->|claim, renew, finish| S
+  W1 --> C1["Sealed container per attempt"]
+  W2 --> C2["Sealed container per attempt"]
+```
+
 A worker holds a job on a 15-second lease and keeps renewing it. If the worker dies, the lease runs out and another worker takes the job. Each claim has its own token, so a worker that comes back late can't overwrite the new result.
+
+Output travels with the renewals, up to four times a second, so you can watch a job while it runs.
+
+A worker only takes runs of the exact suite it started with, so the same tests grade every attempt. After you edit a suite, restart its workers.
+
+A submission that hangs, crashes or floods its output scores zero. If Docker or the model API fails, the job gets up to three tries and is then marked as an error. A submission that still brings the whole sandbox down on the third try scores zero as well.
 
 ## The sandbox
 
@@ -67,10 +83,11 @@ A worker holds a job on a 15-second lease and keeps renewing it. If the worker d
 | Changing its own score | Runs as `nobody` with no capabilities. The tests and the reward file belong to root |
 | Getting loaded by the tests | The tests can't read the submission. Only an unprivileged process can |
 | Stealing the API key | Model calls happen on the worker, outside the container |
+| Outliving a dead worker | Workers remove expired containers every minute |
 
 `tests/hostile.py` holds programs that attack the sandbox and the grader. The tests check that none of them gets out, uses up the machine or scores a point. Two of them fail only because the submission runs as `nobody`, so the tests also run those as root and check that they get full marks.
 
-Containers normally share the host's kernel. gVisor puts its own kernel in between, and Holdout uses it whenever Docker has it. Install gVisor for any code you expect to be hostile. It can have bugs too, so for the worst code, also use machines you can throw away.
+Containers normally share the host's kernel. gVisor puts its own kernel in between, and Holdout uses it whenever Docker has it. If it doesn't, the worker says so when it starts. Install gVisor for any code you expect to be hostile. It can have bugs too, so for the worst code, also use machines you can throw away.
 
 ## Writing a task
 
@@ -97,9 +114,9 @@ export HOLDOUT_TOKEN=$(openssl rand -hex 32)
 holdout serve --host 0.0.0.0
 ```
 
-Every client needs the server's address in `HOLDOUT_URL` and the same token in `HOLDOUT_TOKEN`. The API is plain HTTP, so put HTTPS in front of it on any network you don't control.
+On each worker, set `HOLDOUT_URL` to the server's address and `HOLDOUT_TOKEN` to the same token, and keep a copy of the suite. The API is plain HTTP, so put HTTPS in front of it on any network you don't control.
 
-The server keeps everything in a SQLite file.
+One server keeps everything in a SQLite file, and workers wait if it restarts.
 
 ## Tests
 
@@ -108,4 +125,4 @@ pip install -e ".[dev]"
 pytest
 ```
 
-The tests run real containers. They use gVisor if Docker has it. Set `HOLDOUT_RUNTIME=runc` to test without it.
+The tests run real containers and take about six minutes. They use gVisor if Docker has it. Set `HOLDOUT_RUNTIME=runc` to test without it.

@@ -95,3 +95,13 @@ def test_a_slow_start_does_not_use_up_the_time_limit(monkeypatch):
     result = sandbox.run(IMAGE, {}, "echo 1 > /logs/verifier/reward.txt", Limits(seconds=2))
     assert (result.reply, result.stopped) == ("1", None)
     assert result.seconds < 2
+
+
+def test_sweep_removes_only_what_has_expired():
+    made = [
+        sandbox.docker("create", "--label", f"{sandbox.LABEL}={expires}", IMAGE, "true").stdout[:12]
+        for expires in (1, int(time.time()) + 600)]
+    sandbox.sweep()
+    left = sandbox.docker("ps", "--all", "--quiet").stdout.split()
+    sandbox.docker("rm", "--force", made[1])
+    assert made[0] not in left and made[1] in left

@@ -57,6 +57,7 @@ class Task:
     limits: Limits
     prebuilt: str | None = None
     submission_is_data: bool = False
+    version: str = ""
 
     @property
     def image_name(self) -> str:
@@ -68,6 +69,11 @@ class Task:
         if not sandbox.has(name):
             make(name, None if self.prebuilt else ["--file", str(env / "Dockerfile"), str(env)])
         return name
+
+    def check_version(self) -> None:
+        """Every attempt reads the tests from disk, so make sure they're still the ones the worker started with."""
+        if digest(self.path) != self.version:
+            raise RuntimeError("the task was edited after this worker started, so restart the worker")
 
 
 def make(image: str, build: list[str] | None) -> None:
@@ -139,6 +145,7 @@ def _load(path: Path) -> Task:
         ),
         prebuilt=env.get("docker_image"),
         submission_is_data=bool(meta.get("submission_is_data")),
+        version=digest(path),
     )
 
 

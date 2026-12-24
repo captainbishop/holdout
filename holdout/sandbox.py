@@ -231,3 +231,11 @@ def run(
         seconds=time.monotonic() - (ready[0] if ready else asked),
         output=output,
     )
+
+
+def sweep() -> None:
+    """Remove containers left behind by a worker that died."""
+    listed = docker("ps", "--all", "--filter", f"label={LABEL}", "--format", f'{{{{.ID}}}} {{{{.Label "{LABEL}"}}}}')
+    old = [line.split()[0] for line in listed.stdout.splitlines() if int(line.split()[1]) < time.time()]
+    if old:
+        docker("rm", "--force", *old)

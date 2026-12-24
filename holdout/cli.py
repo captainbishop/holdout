@@ -5,7 +5,7 @@ import logging
 import os
 import sys
 
-from . import sandbox, server, tasks
+from . import sandbox, server, tasks, worker
 from .client import Client
 from .grade import attempt, reference
 from .store import Store
@@ -19,6 +19,11 @@ def cmd_serve(args) -> int:
         web.serve_forever()
     finally:
         store.close()
+    return 0
+
+
+def cmd_worker(args) -> int:
+    worker.serve(args.client, args.suite, args.slots, once=args.once)
     return 0
 
 
@@ -49,6 +54,11 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--port", type=int, default=8700)
     p.add_argument("--db", default="holdout.db")
     p.add_argument("--lease", type=float, default=15, help="seconds before a silent worker loses its job")
+    p = add("worker", cmd_worker, "run jobs from the queue")
+    p.add_argument("suite")
+    p.add_argument("--slots", type=int, default=os.cpu_count() or 1, help="jobs to run at once")
+    p.add_argument("--once", action="store_true", help="exit when every job is finished")
+    p.add_argument("--runtime", help="container runtime; the default is gVisor (runsc) if Docker has it")
     p = add("check", cmd_check, "check that reference solutions pass and empty files fail")
     p.add_argument("suite")
     p.add_argument("--runtime", help="container runtime; the default is gVisor (runsc) if Docker has it")
