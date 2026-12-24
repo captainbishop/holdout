@@ -9,8 +9,10 @@ in through stdin as a tar stream, so nothing on the host is mounted.
 from __future__ import annotations
 
 import codecs
+import functools
 import io
 import json
+import os
 import secrets
 import subprocess
 import tarfile
@@ -21,6 +23,7 @@ from dataclasses import dataclass, field
 from typing import NamedTuple
 
 LABEL = "holdout.expires"
+GVISOR = "runsc"
 STARTUP = 120
 
 
@@ -78,6 +81,15 @@ def has(image: str) -> bool:
     return docker("image", "inspect", image).returncode == 0
 
 
+@functools.cache
+def runtime() -> str | None:
+    """Pick gVisor if Docker has it, because it keeps code away from the host's kernel."""
+    if chosen := os.environ.get("HOLDOUT_RUNTIME"):
+        return chosen
+    found = docker("info", "--format", "{{json .Runtimes}}")
+    return GVISOR if found.returncode == 0 and GVISOR in (json.loads(found.stdout) or {}) else None
+
+
 def _tar(files: dict[str, File]) -> bytes:
     buf = io.BytesIO()
     with tarfile.open(fileobj=buf, mode="w") as tar:
@@ -97,7 +109,7 @@ def _command(name: str, image: str, limits: Limits, script: str, reply: str) -> 
         "--cap-drop", "ALL", "--cap-add", "SETUID", "--cap-add", "SETGID", "--cap-add", "KILL",
         "--security-opt", "no-new-privileges",
         "--memory", f"{limits.memory_mb}m", "--memory-swap", f"{limits.memory_mb}m", "--cpus", str(limits.cpus),
-        "--pids-limit", str(limits.pids), "--ulimit", "nofile=1024:1024", "--ulimit", "core=0:0",
+        "--ulimit", "core=0:0",
         # The default log driver copies output to the host's disk with no size limit.
         "--log-driver", "none",
         "--tmpfs", f"/tmp:rw,nosuid,nodev,mode=1777,{size}",
@@ -107,6 +119,14 @@ def _command(name: str, image: str, limits: Limits, script: str, reply: str) -> 
         "--tmpfs", "/logs/verifier:rw,nosuid,nodev,mode=700,size=4m",
         "--workdir", "/app", "--env", "HOME=/tmp", "--env", "PYTHONDONTWRITEBYTECODE=1",
     ]
+    if runtime() == GVISOR:
+        # These limits count gVisor's own threads and files too, and it dies if it can't get
+        # one. So give it room, and let it hold the submission to its limit from the inside.
+        flags += ["--pids-limit", str(limits.pids + 500), "--ulimit", f"nproc={limits.pids}:{limits.pids}", "--ulimit", "nofile=65536:65536"]
+    else:
+        flags += ["--pids-limit", str(limits.pids), "--ulimit", "nofile=1024:1024"]
+    if runtime():
+        flags += ["--runtime", runtime()]
     return ["docker", "run", "--interactive", *flags, "--entrypoint", "bash", image, "-c", _ENTRY.format(script=script, reply=reply)]
 
 

@@ -57,6 +57,12 @@ def test_a_missing_image_is_not_a_failing_answer():
         sandbox.run("holdout-no-such-image:0", {}, "true")
 
 
+def test_a_broken_runtime_is_not_a_failing_answer(monkeypatch):
+    monkeypatch.setattr(sandbox, "runtime", lambda: "no-such-runtime")
+    with pytest.raises(sandbox.SandboxError, match="did not start"):
+        sandbox.run(IMAGE, {}, "true")
+
+
 def test_a_container_killed_from_outside_is_not_a_failing_answer(monkeypatch):
     names, command = [], sandbox._command
     monkeypatch.setattr(sandbox, "_command", lambda name, *rest: names.append(name) or command(name, *rest))
