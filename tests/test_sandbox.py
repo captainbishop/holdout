@@ -1,0 +1,91 @@
+import json
+import subprocess
+import threading
+import time
+
+import pytest
+from hostile import HOSTILE, PROBE
+
+from holdout import sandbox
+from holdout.sandbox import File, Limits
+
+IMAGE = "python:3.13-slim"
+# The submission takes the place of the script, so stopping it stops the container.
+AS_NOBODY = (
+    "exec python3 -c \"import os, sys; os.setgroups([]); os.setgid(65534); os.setuid(65534); "
+    "os.execve(sys.executable, [sys.executable, '-I', '/app/p.py'], {})\""
+)
+
+
+@pytest.fixture(scope="module", autouse=True)
+def image():
+    if not sandbox.has(IMAGE):
+        subprocess.run(["docker", "pull", "--quiet", IMAGE], check=True)
+
+
+@pytest.mark.parametrize("attack,expected", [
+    ("eats memory", {"memory limit"}), ("fork bomb", {"timeout", "memory limit"}), ("floods stdout", {"output limit"}),
+])
+def test_resource_limits_are_what_stop_it(attack, expected):
+    code = {"/app/p.py": File(HOSTILE[attack].encode())}
+    assert sandbox.run(IMAGE, code, AS_NOBODY, Limits(seconds=6)).stopped in expected
+
+
+def test_what_code_can_see():
+    lines = []
+    with pytest.raises(sandbox.SandboxDied, match="exit code 0"):
+        sandbox.run(IMAGE, {"/app/p.py": File(PROBE.encode())}, AS_NOBODY, on_output=lines.append)
+    seen = json.loads("".join(lines))
+    assert seen["uid"] == 65534
+    assert seen["interfaces"] == ["lo"]
+    assert seen["env"] == [] or seen["env"] == ["LC_CTYPE"]
+    assert set(seen["caps"]) == {"0000000000000000"}
+    assert seen["seccomp"] == ["2"]
+    for blocked in ("internet", "cloud metadata", "docker socket", "mount", "root"):
+        assert seen[blocked] != "allowed", blocked
+
+
+def test_nonce_never_reaches_the_logs():
+    lines = []
+    result = sandbox.run(IMAGE, {}, "echo hello; echo 1 > /logs/verifier/reward.txt", on_output=lines.append)
+    assert result.reply == "1"
+    assert "".join(lines).strip() == "hello"
+
+
+def test_a_missing_image_is_not_a_failing_answer():
+    with pytest.raises(sandbox.SandboxError, match="holdout-no-such-image"):
+        sandbox.run("holdout-no-such-image:0", {}, "true")
+
+
+def test_a_container_killed_from_outside_is_not_a_failing_answer(monkeypatch):
+    names, command = [], sandbox._command
+    monkeypatch.setattr(sandbox, "_command", lambda name, *rest: names.append(name) or command(name, *rest))
+
+    def kill(text):
+        threading.Thread(target=sandbox.docker, args=("kill", names[0])).start()
+
+    with pytest.raises(sandbox.SandboxDied):
+        sandbox.run(IMAGE, {}, "echo started; sleep 60", on_output=kill)
+
+
+def test_cancelling_works_before_the_container_exists(monkeypatch):
+    command = sandbox._command
+    monkeypatch.setattr(sandbox, "_command", lambda *args: ["sh", "-c", 'sleep 1; exec "$@"', "sh", *command(*args)])
+    cancelled = threading.Event()
+    cancelled.set()
+    began = time.monotonic()
+    assert sandbox.run(IMAGE, {}, "sleep 30", cancelled=cancelled).stopped == "cancelled"
+    assert time.monotonic() - began < 15
+
+
+def test_a_letter_that_arrives_in_two_halves_is_kept():
+    result = sandbox.run(IMAGE, {}, r"printf 'caf\303'; sleep 0.5; printf '\251\n'; echo 1 > /logs/verifier/reward.txt")
+    assert result.output.strip() == "caf\u00e9"
+
+
+def test_a_slow_start_does_not_use_up_the_time_limit(monkeypatch):
+    pack = sandbox._tar
+    monkeypatch.setattr(sandbox, "_tar", lambda *args: time.sleep(3) or pack(*args))
+    result = sandbox.run(IMAGE, {}, "echo 1 > /logs/verifier/reward.txt", Limits(seconds=2))
+    assert (result.reply, result.stopped) == ("1", None)
+    assert result.seconds < 2
