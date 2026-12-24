@@ -76,12 +76,22 @@ def follow(client: Client, run: str) -> dict:
 
 
 def read_answers(folder: Path, task: tasks.Task) -> list[Answer]:
-    """Read one attempt at a task from FOLDER/<task>, with the extension the task asks for."""
-    [step] = task.steps
-    path = folder / f"{task.name}{Path(step.submission).suffix}"
-    if not path.is_file():
-        raise SystemExit(f"{path} is missing")
-    return [{step.submission: path.read_text()}]
+    """Read one attempt at a task from FOLDER/<task>/, laid out like /app.
+
+    A task with one file can be FOLDER/<task> with the file's extension.
+    """
+    found = []
+    for step in task.steps:
+        short = folder / f"{task.name}{Path(step.submission[0]).suffix}"
+        if len(step.submission) == 1 and short.is_file():
+            files = {step.submission[0]: short}
+        else:
+            files = {name: folder / task.name / name for name in step.submission}
+        for path in files.values():
+            if not path.is_file():
+                raise SystemExit(f"{path} is missing")
+        found.append({name: path.read_text() for name, path in files.items()})
+    return found
 
 
 def cmd_serve(args) -> int:
@@ -162,7 +172,7 @@ def cmd_check(args) -> int:
     bad = 0
     for name, task in tasks.suite(args.suite).items():
         good = attempt(task, lambda step, files: reference(task, step, files))
-        empty = attempt(task, lambda step, files: {step.submission: ""})
+        empty = attempt(task, lambda step, files: dict.fromkeys(step.submission, ""))
         fine = good.reward == 1 and empty.reward == 0
         bad += not fine
         print(f"  {name}  " + ("ok" if fine else f"reference {good.reason}, empty files {empty.reason}"))

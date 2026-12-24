@@ -43,8 +43,14 @@ def ask(task, cancelled=None):
     ("```\ndraft\n```\nBetter:\n```py\nfinal\n```", "final\n"),
     ("print(2)", "print(2)"),
 ])
-def test_the_answer_is_the_last_block(reply, code):
-    assert solver.extract(reply) == code
+def test_one_file_is_the_last_block(reply, code):
+    assert solver.extract(reply, ("a.py",)) == {"a.py": code}
+
+
+def test_several_files_are_told_apart_by_the_line_before_each_block():
+    reply = "Two files.\n\n`bill/a.py`\n```python\nA = 1\n```\n\n**b.py**:\n\n```\nB = 2\n```\nnotes.md\n```\nextra\n```\n"
+    assert solver.extract(reply, ("bill/a.py", "b.py")) == {"bill/a.py": "A = 1\n", "b.py": "B = 2\n"}
+    assert solver.extract("I can't do that.", ("bill/a.py", "b.py")) == {}
 
 
 def test_a_model_is_given_the_task_and_the_key(model):

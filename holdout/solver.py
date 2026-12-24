@@ -19,14 +19,32 @@ from .grade import Answer, NoAnswer, Solver, reference
 from .tasks import Step, Task
 
 FENCE = re.compile(r"^```[^\n]*\n(.*?)^```", re.S | re.M)
+NAMED = re.compile(r"^([^\n]+)\n+```[^\n]*\n(.*?)^```", re.S | re.M)
 BUSY = {408, 409, 425, 429, 500, 502, 503, 504, 529}
 PATIENCE = 600
 
 
-def extract(reply: str) -> str:
-    """Take the last fenced block, or the whole reply if there is none."""
-    blocks = FENCE.findall(reply)
-    return blocks[-1] if blocks else reply
+def extract(reply: str, files: tuple[str, ...]) -> Answer:
+    """Take each file's fenced block from a reply.
+
+    With one file to find, that's the last block, or the whole reply if there is none.
+    With several, each block's file is named on the line before it.
+    """
+    if len(files) == 1:
+        blocks = FENCE.findall(reply)
+        return {files[0]: blocks[-1] if blocks else reply}
+    found = {name.strip(" \t`*#:"): text for name, text in NAMED.findall(reply)}
+    return {name: found[name] for name in files if name in found}
+
+
+def _request(step: Step) -> str:
+    if len(step.submission) == 1:
+        return f"{step.instruction}\nReply with the complete contents of `{step.submission[0]}` in one fenced code block."
+    names = ", ".join(f"`{name}`" for name in step.submission)
+    return (
+        f"{step.instruction}\nReply with the complete contents of these files: {names}. Put each one in its own fenced "
+        "code block, with its name alone on the line before the block."
+    )
 
 
 def _read(response: http.client.HTTPResponse, cancelled: threading.Event) -> tuple[str, str]:
@@ -99,13 +117,12 @@ class Model:
             raise RuntimeError("HOLDOUT_MODEL_KEY is not set on this worker")
 
     def __call__(self, step: Step, files: Answer) -> Answer:
-        request = f"{step.instruction}\nReply with the complete contents of `{step.submission}` in one fenced code block."
-        self.messages.append({"role": "user", "content": request})
+        self.messages.append({"role": "user", "content": _request(step)})
         reply, ended = call(f"{self.url}/chat/completions", self.key, self.body, self.cancelled)
         if ended == "length":
             raise NoAnswer("reply cut off at the token limit")
         self.messages.append({"role": "assistant", "content": reply})
-        return {step.submission: extract(reply)}
+        return extract(reply, step.submission)
 
 
 def solver(task: Task, job: dict, cancelled: threading.Event) -> Solver:

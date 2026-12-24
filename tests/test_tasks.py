@@ -31,7 +31,7 @@ def folder(tmp_path):
 def test_a_task_is_read_from_its_folder(folder):
     task = tasks.suite(folder.parent)["a-task"]
     [step] = task.steps
-    assert (step.instruction, step.submission, step.seconds) == ("Print 1.\n", "answer.py", 90)
+    assert (step.instruction, step.submission, step.seconds) == ("Print 1.\n", ("answer.py",), 90)
     assert step.files("tests") == {"test.sh": File(b"true\n")}
     assert task.limits == Limits(seconds=90, memory_mb=512, cpus=1, scratch_mb=128)
 
@@ -39,7 +39,7 @@ def test_a_task_is_read_from_its_folder(folder):
 @pytest.mark.parametrize("old,new,problem", [
     ('"answer.py"', '""', "`submission`"),
     ('"answer.py"', '"/etc/passwd"', "`submission`"),
-    ('"answer.py"', '"../answer.py"', "`submission`"),
+    ('"answer.py"', '["a.py", "../b.py"]', "`submission`"),
     ("memory_mb = 512", "memory_mb = 0", "`memory_mb` must be a number above zero"),
     ("cpus = 1", "cpus = -1", "`cpus` must be"),
     ("storage_mb = 128", 'storage_mb = "128"', "`storage_mb` must be"),

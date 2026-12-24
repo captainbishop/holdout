@@ -14,7 +14,8 @@ TASK = STARTER["merge-slots"]
 
 
 def grade(task, code, **options):
-    return attempt(task, lambda step, files: {step.submission: code}, **options)
+    """Grade the same text for every file the task asks for."""
+    return attempt(task, lambda step, files: dict.fromkeys(step.submission, code), **options)
 
 
 def containers():

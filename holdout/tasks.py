@@ -2,7 +2,7 @@
 
     task.toml  instruction.md  environment/  tests/test.sh  solution/solve.sh
 
-`submission` under `[metadata]` names the file the answer goes in, relative to /app.
+`submission` under `[metadata]` names the files the answer is made of, relative to /app.
 """
 
 from __future__ import annotations
@@ -40,7 +40,7 @@ class Step:
 
     path: Path
     instruction: str
-    submission: str
+    submission: tuple[str, ...]
     seconds: float
 
     def files(self, kind: str) -> dict[str, File]:
@@ -108,10 +108,12 @@ def _limit(table: dict, key: str, default: float) -> float:
     return value
 
 
-def _submission(wanted: object) -> str:
-    if not isinstance(wanted, str) or not wanted or wanted.startswith("/") or ".." in Path(wanted).parts:
-        raise ValueError("`submission` under [metadata] must name a file relative to /app")
-    return wanted
+def _submission(wanted: object) -> tuple[str, ...]:
+    """Read `submission`: a file, or a list of files."""
+    names = tuple([wanted] if isinstance(wanted, str) else wanted or ())
+    if not names or any(not n or n.startswith("/") or ".." in Path(n).parts for n in names):
+        raise ValueError("`submission` under [metadata] must name one or more files relative to /app")
+    return names
 
 
 def _load(path: Path) -> Task:

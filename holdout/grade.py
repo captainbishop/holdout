@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import io
 import json
 import math
 import shlex
+import tarfile
 import threading
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
@@ -13,7 +15,7 @@ from . import sandbox
 from .sandbox import File
 from .tasks import Step, Task
 
-# The files that make up an answer, by path relative to /app.
+# The files that make up the answer to one step, by path relative to /app.
 Answer = dict[str, str]
 # Given a step and the files from the steps before it, return the answer.
 Solver = Callable[[Step, Answer], Answer]
@@ -94,14 +96,15 @@ def attempt(
 
 
 def reference(task: Task, step: Step, files: Answer) -> Answer:
-    """Run the task's own solution and return the file it leaves in /app."""
+    """Run the step's own solution and return the files it leaves in /app."""
     before = {f"/app/{path}": File(text.encode()) for path, text in files.items()}
     before |= {f"/solution/{path}": file for path, file in step.files("solution").items()}
-    name = shlex.quote(step.submission)
-    # Hex keeps a file of many lines on the single line the sandbox returns.
-    script = f"bash /solution/solve.sh <&3 && od -An -v -tx1 -- {name} | tr -d ' \\n' > /logs/verifier/out"
+    names = " ".join(shlex.quote(name) for name in step.submission)
+    # Hex keeps an archive on the single line the sandbox returns.
+    script = f"bash /solution/solve.sh <&3 && tar -c -C /app -- {names} | od -An -v -tx1 | tr -d ' \\n' > /logs/verifier/out"
     limits = replace(task.limits, seconds=step.seconds, output_bytes=32_000_000)
     result = sandbox.run(task.image(), before, script, limits, reply="/logs/verifier/out")
     if not result.reply:
-        raise RuntimeError(f"{task.name}: solution/solve.sh didn't write {name}: {result.output[-300:]}")
-    return {step.submission: bytes.fromhex(result.reply).decode()}
+        raise RuntimeError(f"{task.name}: solution/solve.sh didn't write {names}: {result.output[-300:]}")
+    with tarfile.open(fileobj=io.BytesIO(bytes.fromhex(result.reply))) as tar:
+        return {name: tar.extractfile(name).read().decode() for name in step.submission}
