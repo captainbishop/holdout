@@ -98,10 +98,17 @@ def test_a_slow_start_does_not_use_up_the_time_limit(monkeypatch):
 
 
 def test_sweep_removes_only_what_has_expired():
-    made = [
-        sandbox.docker("create", "--label", f"{sandbox.LABEL}={expires}", IMAGE, "true").stdout[:12]
-        for expires in (1, int(time.time()) + 600)]
+    made = {}
+    for kind, create in (("ps", ["create", "--label", "{}", IMAGE, "true"]), ("network", ["network", "create", "--internal", "--label", "{}"])):
+        for expires in (1, int(time.time()) + 600):
+            label, name = f"{sandbox.LABEL}={expires}", f"holdout-sweep-{kind}-{expires}"
+            args = [a.format(label) for a in create]
+            made[kind, expires == 1] = subprocess.run(
+                ["docker", *args, *([name] if kind == "network" else [])], check=True, capture_output=True, text=True).stdout[:12]
     sandbox.sweep()
-    left = sandbox.docker("ps", "--all", "--quiet").stdout.split()
-    sandbox.docker("rm", "--force", made[1])
-    assert made[0] not in left and made[1] in left
+    left = {kind: subprocess.run(["docker", *listing, "-q"], capture_output=True, text=True).stdout.split()
+            for kind, listing in (("ps", ["ps", "-a"]), ("network", ["network", "ls"]))}
+    subprocess.run(["docker", "rm", "-f", made["ps", False]], capture_output=True)
+    subprocess.run(["docker", "network", "rm", made["network", False]], capture_output=True)
+    for (kind, expired), name in made.items():
+        assert (name in left[kind]) is not expired

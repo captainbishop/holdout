@@ -262,7 +262,7 @@ def test_every_kind_of_answer_can_come_from_a_folder(server, tmp_path):
                         target.write_text(content)
         out, code = call(server, "run", str(projects), "--name", "both", "--submissions", str(tmp_path / "right"), str(tmp_path / "wrong"))
         assert code == 0, out
-        for line in ("event-log   1/2  read: failed", "split-bill  1/2  failed"):
+        for line in ("event-log      1/2  read: failed", "flaky-service  1/2  failed", "split-bill     1/2  failed"):
             assert line in out
     finally:
         proc.kill()

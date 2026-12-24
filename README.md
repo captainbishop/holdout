@@ -29,7 +29,7 @@ Holdout sends a model a set of tasks, runs every answer in its own sealed contai
 
 The sandbox is tested against programs that attack it. They try to kill the grader, forge the result, read the answers and use up the machine. If Docker has gVisor, a submission runs on gVisor's kernel instead of the host's. [What stops each attack](#the-sandbox)
 
-Tasks use [Harbor](https://www.harborframework.com/docs/tasks)'s folder format. An answer can be one file or several, in one step or many. [How to write one](#writing-a-task)
+Tasks use [Harbor](https://www.harborframework.com/docs/tasks)'s folder format. An answer can be one file or several, in one step or many, with services beside it if the task needs them. [How to write one](#writing-a-task)
 
 ## Try it
 
@@ -67,7 +67,7 @@ To grade files you already have, put them in a folder, name each one after its t
 ## Suites
 
 - `suites/starter` has six small Python programs to write, each graded on cases the submission can't read.
-- `suites/projects` has two larger tasks. One finishes a package that already has files in it, and one builds a program over three steps.
+- `suites/projects` has three larger tasks. One finishes a package that already has files in it, one builds a program over three steps, and one reads every page from an API that keeps failing.
 
 ## How it works
 
@@ -94,7 +94,7 @@ The gate also exits 1 if the candidate failed, even once, a task the baseline pa
 
 | Threat | What stops it |
 | --- | --- |
-| Sending data out | No network interface except loopback |
+| Sending data out | No network, except to the task's own services |
 | Reading the host | No mounts. Files arrive through stdin into memory |
 | Bugs in the host's kernel | [gVisor](https://gvisor.dev), if Docker has it |
 | Memory, CPU or fork bombs | Hard limits, then the container is killed |
@@ -122,7 +122,8 @@ submission = ["bill/split.py", "bill/report.py"]
 
 - Files that the image has in `/app` are there when the submission runs. `suites/projects/split-bill` is an example.
 - `[[steps]]` works as in Harbor, with `min_reward`, `workdir/` and either way of combining the scores. The model sees its earlier answers, and the files carry over. See `suites/projects/event-log`.
-- There is no network, even while the tests run.
+- `environment/docker-compose.yaml` can add services, each as sealed as the submission. See `suites/projects/flaky-service`. Settings that would open the sandbox, such as `volumes`, `ports` and `privileged`, are refused.
+- There is no other network, even while the tests run.
 
 Test the submission from outside, by running it as an unprivileged process and checking what it prints. A test that imports it gets a permission error, because imported code could change the score. If the answer is data and is never run, set `submission_is_data = true` next to `submission` and the tests can read it.
 

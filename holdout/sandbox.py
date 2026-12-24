@@ -1,9 +1,9 @@
 """Run code in a sealed container.
 
-The container gets no host paths, no network, and hard limits on memory, CPU,
-processes, output and time. It keeps three capabilities, all for the grader: two to
-start the submission as an unprivileged user, and one to kill it when it hangs. Files go
-in through stdin as a tar stream, so nothing on the host is mounted.
+The container gets no host paths, no network unless the task asks for one, and hard
+limits on memory, CPU, processes, output and time. It keeps three capabilities, all for
+the grader: two to start the submission as an unprivileged user, and one to kill it when
+it hangs. Files go in through stdin as a tar stream, so nothing on the host is mounted.
 """
 
 from __future__ import annotations
@@ -48,6 +48,15 @@ class Limits:
     pids: int = 64
     scratch_mb: int = 64
     output_bytes: int = 256_000
+
+
+@dataclass(frozen=True)
+class Network:
+    """What a container can reach. By default, nothing."""
+
+    name: str = "none"
+    hosts: dict[str, str] = field(default_factory=dict)
+    env: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass
@@ -120,25 +129,17 @@ def _tar(files: dict[str, File], base: bytes) -> bytes:
     return buf.getvalue()
 
 
-def _command(name: str, image: str, limits: Limits, script: str, reply: str) -> list[str]:
-    size, expires = f"size={limits.scratch_mb}m", int(time.time() + STARTUP + limits.seconds + 60)
+def seal(name: str, limits: Limits, network: Network, lifetime: float) -> list[str]:
+    """Docker flags for every container Holdout starts, whatever it runs."""
     flags = [
         # Pulling an image here would use up the time limit.
-        "--pull", "never", "--name", name, "--label", f"{LABEL}={expires}",
-        "--network", "none", "--ipc", "none", "--read-only", "--hostname", "sandbox",
-        "--cap-drop", "ALL", "--cap-add", "SETUID", "--cap-add", "SETGID", "--cap-add", "KILL",
-        "--security-opt", "no-new-privileges",
+        "--pull", "never", "--name", name, "--label", f"{LABEL}={int(time.time() + lifetime)}",
+        "--network", network.name, "--ipc", "none", "--read-only",
+        "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
         "--memory", f"{limits.memory_mb}m", "--memory-swap", f"{limits.memory_mb}m", "--cpus", str(limits.cpus),
         "--ulimit", "core=0:0",
         # The default log driver copies output to the host's disk with no size limit.
         "--log-driver", "none",
-        "--tmpfs", f"/tmp:rw,nosuid,nodev,mode=1777,{size}",
-        "--tmpfs", f"/app:rw,nosuid,nodev,mode=755,{size}",
-        "--tmpfs", f"/tests:rw,nosuid,nodev,mode=700,{size}",
-        "--tmpfs", f"/solution:rw,nosuid,nodev,mode=700,{size}",
-        "--tmpfs", "/setup:rw,nosuid,nodev,mode=700,size=4m",
-        "--tmpfs", "/logs/verifier:rw,nosuid,nodev,mode=700,size=4m",
-        "--workdir", "/app", "--env", "HOME=/tmp", "--env", "PYTHONDONTWRITEBYTECODE=1",
     ]
     if runtime() == GVISOR:
         # These limits count gVisor's own threads and files too, and it dies if it can't get
@@ -148,7 +149,27 @@ def _command(name: str, image: str, limits: Limits, script: str, reply: str) -> 
         flags += ["--pids-limit", str(limits.pids), "--ulimit", "nofile=1024:1024"]
     if runtime():
         flags += ["--runtime", runtime()]
-    return ["docker", "run", "--interactive", *flags, "--entrypoint", "bash", image, "-c", _ENTRY.format(script=script, reply=reply)]
+    for host, address in network.hosts.items():
+        flags += ["--add-host", f"{host}:{address}"]
+    for key, value in network.env.items():
+        flags += ["--env", f"{key}={value}"]
+    return flags
+
+
+def _command(name: str, image: str, limits: Limits, network: Network, script: str, reply: str) -> list[str]:
+    size = f"size={limits.scratch_mb}m"
+    return [
+        "docker", "run", "--interactive", *seal(name, limits, network, STARTUP + limits.seconds + 60),
+        "--hostname", "sandbox", "--cap-add", "SETUID", "--cap-add", "SETGID", "--cap-add", "KILL",
+        "--tmpfs", f"/tmp:rw,nosuid,nodev,mode=1777,{size}",
+        "--tmpfs", f"/app:rw,nosuid,nodev,mode=755,{size}",
+        "--tmpfs", f"/tests:rw,nosuid,nodev,mode=700,{size}",
+        "--tmpfs", f"/solution:rw,nosuid,nodev,mode=700,{size}",
+        "--tmpfs", "/setup:rw,nosuid,nodev,mode=700,size=4m",
+        "--tmpfs", "/logs/verifier:rw,nosuid,nodev,mode=700,size=4m",
+        "--workdir", "/app", "--env", "HOME=/tmp", "--env", "PYTHONDONTWRITEBYTECODE=1",
+        "--entrypoint", "bash", image, "-c", _ENTRY.format(script=script, reply=reply),
+    ]
 
 
 def run(
@@ -158,6 +179,7 @@ def run(
     limits: Limits = Limits(),
     *,
     base: bytes = b"",
+    network: Network = Network(),
     reply: str = "/logs/verifier/reward.txt",
     on_output: Callable[[str], None] | None = None,
     cancelled: threading.Event | None = None,
@@ -170,7 +192,7 @@ def run(
     name, nonce = f"holdout-{secrets.token_hex(8)}", secrets.token_hex(16)
     asked = time.monotonic()
     proc = subprocess.Popen(
-        _command(name, image, limits, script, reply),
+        _command(name, image, limits, network, script, reply),
         stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
     )
     stopped: list[str] = []
@@ -256,8 +278,10 @@ def run(
 
 
 def sweep() -> None:
-    """Remove containers left behind by a worker that died."""
-    listed = docker("ps", "--all", "--filter", f"label={LABEL}", "--format", f'{{{{.ID}}}} {{{{.Label "{LABEL}"}}}}')
-    old = [line.split()[0] for line in listed.stdout.splitlines() if int(line.split()[1]) < time.time()]
-    if old:
-        docker("rm", "--force", *old)
+    """Remove containers and networks left behind by a worker that died."""
+    row = f'{{{{.ID}}}} {{{{.Label "{LABEL}"}}}}'
+    for listing, remove in ((["ps", "--all"], ["rm", "--force"]), (["network", "ls"], ["network", "rm"])):
+        listed = docker(*listing, "--filter", f"label={LABEL}", "--format", row)
+        old = [line.split()[0] for line in listed.stdout.splitlines() if int(line.split()[1]) < time.time()]
+        if old:
+            docker(*remove, *old)

@@ -9,10 +9,12 @@ import shlex
 import tarfile
 import threading
 from collections.abc import Callable
+from contextlib import ExitStack
 from dataclasses import dataclass, field, replace
 
 from . import sandbox
-from .sandbox import File
+from .network import connect
+from .sandbox import File, Network
 from .tasks import Step, Task
 
 # The files that make up the answer to one step, by path relative to /app.
@@ -57,6 +59,7 @@ def grade(
     step: Step,
     answer: Answer,
     *,
+    network: Network = Network(),
     on_output: Callable[[str], None] | None = None,
     cancelled: threading.Event | None = None,
 ) -> Grade:
@@ -79,6 +82,7 @@ def grade(
         script + _TEST,
         replace(task.limits, seconds=step.seconds),
         base=sandbox.starter(image),
+        network=network,
         on_output=on_output,
         cancelled=cancelled,
     )
@@ -102,18 +106,20 @@ def attempt(
     cancelled: threading.Event | None = None,
 ) -> Grade:
     """Take a task's steps in order, stopping early if one scores below its min_reward."""
-    files, answers, grades = {}, [], []
-    for step in task.steps:
-        try:
-            answers.append(solver(step, files))
-        except NoAnswer as err:
-            answers.append({})
-            grades.append(Grade(0.0, str(err), 0.0))
-            break
-        files = files | answers[-1]
-        grades.append(grade(task, step, files, on_output=on_output, cancelled=cancelled))
-        if grades[-1].reward < step.min_reward or (cancelled is not None and cancelled.is_set()):
-            break
+    files, answers, grades, network = {}, [], [], None
+    with ExitStack() as cleanup:
+        for step in task.steps:
+            try:
+                answers.append(solver(step, files))
+            except NoAnswer as err:
+                answers.append({})
+                grades.append(Grade(0.0, str(err), 0.0))
+                break
+            files = files | answers[-1]
+            network = network or cleanup.enter_context(connect(task))
+            grades.append(grade(task, step, files, network=network, on_output=on_output, cancelled=cancelled))
+            if grades[-1].reward < step.min_reward or (cancelled is not None and cancelled.is_set()):
+                break
     counted = grades[-1:] if task.last_step_only else grades
     reward = sum(g.reward for g in counted) / len(counted)
     failed = [f"{s.name}: {g.reason}" if s.name else g.reason for s, g in zip(task.steps, grades) if g.reward < 1]

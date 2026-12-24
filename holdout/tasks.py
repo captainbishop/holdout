@@ -72,6 +72,11 @@ class Task:
     version: str = ""
 
     @property
+    def compose(self) -> Path | None:
+        path = self.path / "environment" / "docker-compose.yaml"
+        return path if path.is_file() else None
+
+    @property
     def image_name(self) -> str:
         return self.prebuilt or f"holdout-env:{digest(self.path / 'environment')[:16]}"
 
