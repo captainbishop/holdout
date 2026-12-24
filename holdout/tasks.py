@@ -12,9 +12,10 @@ from __future__ import annotations
 import hashlib
 import ipaddress
 import math
+import os
 import re
 import tomllib
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from . import sandbox
@@ -75,6 +76,7 @@ class Task:
     last_step_only: bool = False
     submission_is_data: bool = False
     version: str = ""
+    may_build: bool = True
 
     @property
     def compose(self) -> Path | None:
@@ -88,7 +90,7 @@ class Task:
     def image(self) -> str:
         """Return the image's name, after building or pulling it if this machine doesn't have it."""
         name, env = self.image_name, self.path / "environment"
-        if not sandbox.has(name):
+        if self.may_build and not sandbox.has(name):
             make(name, None if self.prebuilt else ["--file", str(env / "Dockerfile"), str(env)])
         return name
 
@@ -104,6 +106,22 @@ def make(image: str, build: list[str] | None) -> None:
     made = sandbox.docker(*step, timeout=1800)
     if made.returncode:
         raise RuntimeError(f"docker {step[0]} failed for {image}: {made.stderr.strip()[-400:]}")
+
+
+def confine(suite: dict[str, Task], slots: int) -> dict[str, Task]:
+    """Stop if a task needs anything outside the sandbox, or more than a fair share. Return the suite with image builds turned off."""
+    memory = os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") // 2**20 // slots
+    for task in suite.values():
+        limits, why = task.limits, None
+        if task.compose or task.hosts:
+            why = "needs a network"
+        elif not sandbox.has(task.image_name):
+            why = f"needs the image {task.image_name}, which isn't on this machine"
+        elif limits.memory_mb > memory or limits.cpus > (os.cpu_count() or 1) or limits.seconds > 3600:
+            why = f"asks for more than {memory} MB, {os.cpu_count()} CPUs or an hour"
+        if why:
+            raise SystemExit(f"{task.name} {why}, so it can't run with --untrusted")
+    return {name: replace(task, may_build=False) for name, task in suite.items()}
 
 
 def digest(root: Path) -> str:

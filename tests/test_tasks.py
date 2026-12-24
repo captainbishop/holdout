@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from holdout import tasks
+from holdout import sandbox, tasks
 from holdout.sandbox import File, Limits
 
 SUITES = Path(__file__).parent.parent / "suites"
@@ -92,3 +92,24 @@ def test_an_image_docker_cannot_make_is_reported(folder, step, image):
     (folder / "task.toml").write_text(TOML + image)
     with pytest.raises(RuntimeError, match=f"docker {step} failed"):
         tasks.load(folder).image()
+
+
+@pytest.mark.parametrize("old,new,problem", [
+    ("", "", "isn't on this machine"),
+    ("memory_mb = 512", "memory_mb = 900_000_000", "asks for more"),
+    ("timeout_sec = 90", "timeout_sec = 90_000", "asks for more"),
+    ("cpus = 1", 'cpus = 1\nnetwork_mode = "allowlist"\nallowed_hosts = ["example.com"]', "needs a network"),
+])
+def test_an_untrusted_task_stays_inside_the_sandbox(folder, monkeypatch, old, new, problem):
+    (folder / "task.toml").write_text(TOML.replace(old, new))
+    monkeypatch.setattr(sandbox, "has", lambda image: problem != "isn't on this machine")
+    with pytest.raises(SystemExit, match=problem):
+        tasks.confine({"a-task": tasks.load(folder)}, slots=1)
+
+
+def test_an_untrusted_task_runs_only_while_its_image_is_here(folder, monkeypatch):
+    monkeypatch.setattr(sandbox, "has", lambda image: True)
+    task = tasks.confine({"a-task": tasks.load(folder)}, slots=1)["a-task"]
+    monkeypatch.undo()
+    # The Dockerfile here is broken, so an attempt to build it would raise.
+    assert not sandbox.has(task.image())

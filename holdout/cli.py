@@ -107,7 +107,7 @@ def cmd_serve(args) -> int:
 
 
 def cmd_worker(args) -> int:
-    worker.serve(args.client, args.suite, args.slots, once=args.once)
+    worker.serve(args.client, args.suite, args.slots, once=args.once, untrusted=args.untrusted)
     return 0
 
 
@@ -199,6 +199,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("suite")
     p.add_argument("--slots", type=int, default=os.cpu_count() or 1, help="jobs to run at once")
     p.add_argument("--once", action="store_true", help="exit when every job is finished")
+    p.add_argument("--untrusted", action="store_true", help="refuse tasks that build, download or connect to anything")
     p.add_argument("--runtime", help="container runtime; the default is gVisor (runsc) if Docker has it")
     p = add("run", cmd_run, "queue a run and follow it")
     p.add_argument("suite")

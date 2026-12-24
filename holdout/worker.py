@@ -104,9 +104,11 @@ def work(client: Client, suite: dict[str, tasks.Task], job: dict) -> None:
                 "reward": grade.reward, "reason": grade.reason, "seconds": grade.seconds, "answers": grade.answers})
 
 
-def serve(client: Client, root: str, slots: int, *, once: bool = False) -> None:
+def serve(client: Client, root: str, slots: int, *, once: bool = False, untrusted: bool = False) -> None:
     """Run `slots` jobs at a time. With `once`, return when every job is finished."""
     suite, digest = tasks.suite(root), tasks.digest(Path(root).resolve())
+    if untrusted:
+        suite = tasks.confine(suite, slots)
     name = f"{socket.gethostname()}-{os.getpid()}-{secrets.token_hex(2)}"
     if sandbox.runtime() in (None, "runc"):
         log.warning("Without gVisor, submissions share this machine's kernel.")

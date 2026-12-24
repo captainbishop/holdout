@@ -109,6 +109,10 @@ The gate also exits 1 if the candidate failed, even once, a task the baseline pa
 
 Containers normally share the host's kernel. gVisor puts its own kernel in between, and Holdout uses it whenever Docker has it. If it doesn't, the worker says so when it starts. Install gVisor for any code you expect to be hostile. It can have bugs too, so for the worst code, also use machines you can throw away.
 
+### Tasks you didn't write
+
+Building a task's image runs its Dockerfile, and that happens outside the sandbox. If you don't trust the author, read the Dockerfiles, run `holdout check` once to build the images, then start the worker with `--untrusted`. The worker then won't build or download anything, won't give a task a network, and won't accept limits beyond what the machine can spare. An edited Dockerfile gets a new image name, so the worker refuses it until you've checked it again.
+
 ## Writing a task
 
 Copy a folder in `suites/starter`, then run `holdout check` on the suite. It checks that the reference solution passes and empty files fail.
