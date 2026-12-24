@@ -1,0 +1,26 @@
+[
+ {
+  "in": "10.00\nAda 1\nBayo 1\nChi 1\n",
+  "out": "Ada    3.34\nBayo   3.33\nChi    3.33\ntotal  10.00"
+ },
+ {
+  "in": "100.01\nAda 1\nBayo 2\n",
+  "out": "Ada    33.34\nBayo   66.67\ntotal  100.01"
+ },
+ {
+  "in": "0.05\nAda 3\nBayo 3\nChi 3\nDayo 1\n",
+  "out": "Ada    0.02\nBayo   0.02\nChi    0.01\nDayo   0.00\ntotal  0.05"
+ },
+ {
+  "in": "59.99\nChidinma 7\nBo 11\nIfe 13\n",
+  "out": "Chidinma  13.54\nBo        21.29\nIfe       25.16\ntotal     59.99"
+ },
+ {
+  "in": "0.00\nAda 1\nBayo 5\n",
+  "out": "Ada    0.00\nBayo   0.00\ntotal  0.00"
+ },
+ {
+  "in": "1234567.89\nOne Person 1\n",
+  "out": "One Person  1234567.89\ntotal       1234567.89"
+ }
+]

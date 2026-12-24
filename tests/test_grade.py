@@ -9,7 +9,8 @@ from hostile import CHEATS, HOSTILE
 from holdout import cli, sandbox, tasks
 from holdout.grade import attempt, reference
 
-STARTER = tasks.suite(Path(__file__).parent.parent / "suites" / "starter")
+SUITES = Path(__file__).parent.parent / "suites"
+STARTER, PROJECTS = tasks.suite(SUITES / "starter"), tasks.suite(SUITES / "projects")
 TASK = STARTER["merge-slots"]
 
 
@@ -30,13 +31,13 @@ def folder(tmp_path):
     return root
 
 
-@pytest.mark.parametrize("task", STARTER.values(), ids=lambda task: task.name)
+@pytest.mark.parametrize("task", [*STARTER.values(), *PROJECTS.values()], ids=lambda task: task.name)
 def test_reference_solution_passes(task):
     result = attempt(task, lambda step, files: reference(task, step, files))
     assert (result.reward, result.reason) == (1.0, "passed")
 
 
-@pytest.mark.parametrize("task", STARTER.values(), ids=lambda task: task.name)
+@pytest.mark.parametrize("task", [*STARTER.values(), *PROJECTS.values()], ids=lambda task: task.name)
 def test_doing_nothing_fails(task):
     assert grade(task, "pass").reward == 0
 

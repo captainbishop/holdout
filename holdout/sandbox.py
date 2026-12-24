@@ -90,9 +90,29 @@ def runtime() -> str | None:
     return GVISOR if found.returncode == 0 and GVISOR in (json.loads(found.stdout) or {}) else None
 
 
-def _tar(files: dict[str, File]) -> bytes:
+@functools.lru_cache(maxsize=32)
+def starter(image: str) -> bytes:
+    """Copy the image's own /app, which the sandbox covers with empty memory."""
+    made = docker("create", "--pull", "never", "--label", f"{LABEL}={int(time.time()) + 300}", image, "true")
+    if made.returncode:
+        raise SandboxError(made.stderr.strip()[-400:])
+    name = made.stdout.strip()
+    try:
+        copied = subprocess.run(["docker", "cp", f"{name}:/app", "-"], capture_output=True, timeout=300)
+    finally:
+        docker("rm", "--force", name)
+    if copied.returncode and b"Could not find the file" not in copied.stderr:
+        raise SandboxError(copied.stderr.decode(errors="replace").strip()[-400:])
+    return copied.stdout
+
+
+def _tar(files: dict[str, File], base: bytes) -> bytes:
     buf = io.BytesIO()
     with tarfile.open(fileobj=buf, mode="w") as tar:
+        if base:
+            with tarfile.open(fileobj=io.BytesIO(base)) as old:
+                for item in old:
+                    tar.addfile(item, old.extractfile(item) if item.isreg() else None)
         for path, file in files.items():
             info = tarfile.TarInfo(path.lstrip("/"))
             info.size, info.mode = len(file.data), file.mode
@@ -136,6 +156,7 @@ def run(
     script: str,
     limits: Limits = Limits(),
     *,
+    base: bytes = b"",
     reply: str = "/logs/verifier/reward.txt",
     on_output: Callable[[str], None] | None = None,
     cancelled: threading.Event | None = None,
@@ -176,7 +197,7 @@ def run(
 
     def feed() -> None:
         try:
-            proc.stdin.write(nonce.encode() + b"\n" + _tar(files))
+            proc.stdin.write(nonce.encode() + b"\n" + _tar(files, base))
             proc.stdin.close()
         except BrokenPipeError:
             pass

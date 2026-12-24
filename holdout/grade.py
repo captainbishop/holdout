@@ -59,11 +59,13 @@ def grade(
     mode = 0o644 if task.submission_is_data else 0o004
     files = {f"/app/{path}": File(text.encode(), mode) for path, text in answer.items()}
     files |= {f"/tests/{path}": file for path, file in step.files("tests").items()}
+    image = task.image()
     result = sandbox.run(
-        task.image(),
+        image,
         files,
         _TEST,
         replace(task.limits, seconds=step.seconds),
+        base=sandbox.starter(image),
         on_output=on_output,
         cancelled=cancelled,
     )
@@ -103,7 +105,8 @@ def reference(task: Task, step: Step, files: Answer) -> Answer:
     # Hex keeps an archive on the single line the sandbox returns.
     script = f"bash /solution/solve.sh <&3 && tar -c -C /app -- {names} | od -An -v -tx1 | tr -d ' \\n' > /logs/verifier/out"
     limits = replace(task.limits, seconds=step.seconds, output_bytes=32_000_000)
-    result = sandbox.run(task.image(), before, script, limits, reply="/logs/verifier/out")
+    image = task.image()
+    result = sandbox.run(image, before, script, limits, base=sandbox.starter(image), reply="/logs/verifier/out")
     if not result.reply:
         raise RuntimeError(f"{task.name}: solution/solve.sh didn't write {names}: {result.output[-300:]}")
     with tarfile.open(fileobj=io.BytesIO(bytes.fromhex(result.reply))) as tar:

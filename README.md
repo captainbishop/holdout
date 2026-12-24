@@ -67,6 +67,7 @@ To grade files you already have, put them in a folder, name each one after its t
 ## Suites
 
 - `suites/starter` has six small Python programs to write, each graded on cases the submission can't read.
+- `suites/projects` has a larger task, which finishes a package that already has files in it.
 
 ## How it works
 
@@ -119,7 +120,7 @@ Holdout needs one setting that Harbor doesn't have: `submission`, under `[metada
 submission = ["bill/split.py", "bill/report.py"]
 ```
 
-- `/app` starts empty, even if the image has files there.
+- Files that the image has in `/app` are there when the submission runs. `suites/projects/split-bill` is an example.
 - There is no network, even while the tests run.
 
 Test the submission from outside, by running it as an unprivileged process and checking what it prints. A test that imports it gets a permission error, because imported code could change the score. If the answer is data and is never run, set `submission_is_data = true` next to `submission` and the tests can read it.
