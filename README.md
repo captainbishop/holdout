@@ -5,11 +5,13 @@
 <p align="center">
   <a href="#the-sandbox"><img src="https://img.shields.io/badge/Sandbox-Docker%20%2B%20gVisor-246047?style=flat-square" alt="Sandboxed with Docker and gVisor"></a>
   <a href="#writing-a-task"><img src="https://img.shields.io/badge/Tasks-Harbor%20format-394149?style=flat-square" alt="Tasks in Harbor's format"></a>
-  <a href="#tests"><img src="https://img.shields.io/badge/Python-3.11%2B-394149?style=flat-square&amp;logo=python&amp;logoColor=white" alt="Python 3.11 or later"></a>
+  <a href="#try-it"><img src="https://img.shields.io/badge/Python-3.11%2B-394149?style=flat-square&amp;logo=python&amp;logoColor=white" alt="Python 3.11 or later"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-394149?style=flat-square" alt="MIT License"></a>
 </p>
 
 <p align="center">
+  <a href="#try-it">Try it</a> ·
+  <a href="#commands">Commands</a> ·
   <a href="#suites">Suites</a> ·
   <a href="#the-sandbox">Sandbox</a> ·
   <a href="#writing-a-task">Writing a task</a> ·
@@ -25,6 +27,21 @@ Holdout sends a model a set of tasks, runs every answer in its own sealed contai
 The sandbox is tested against programs that attack it. They try to kill the grader, forge the result, read the answers and use up the machine. If Docker has gVisor, a submission runs on gVisor's kernel instead of the host's. [What stops each attack](#the-sandbox)
 
 Tasks use [Harbor](https://www.harborframework.com/docs/tasks)'s folder format. [How to write one](#writing-a-task)
+
+## Try it
+
+You need Docker and Python 3.11 or later. Holdout has no Python dependencies. It's tested on Linux with Docker 29.
+
+```bash
+pip install -e .
+holdout check suites/starter
+```
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `holdout check SUITE` | Tests the suite itself. Reference solutions must pass and empty files must fail. |
 
 ## Suites
 
@@ -49,7 +66,7 @@ Containers normally share the host's kernel. gVisor puts its own kernel in betwe
 
 ## Writing a task
 
-Copy a folder in `suites/starter` and change it.
+Copy a folder in `suites/starter`, then run `holdout check` on the suite. It checks that the reference solution passes and empty files fail.
 
 Holdout needs one setting that Harbor doesn't have: `submission`, under `[metadata]` in `task.toml`, names the file to write.
 

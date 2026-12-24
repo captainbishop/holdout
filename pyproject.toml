@@ -6,6 +6,9 @@ requires-python = ">=3.11"
 license = "MIT"
 dependencies = []
 
+[project.scripts]
+holdout = "holdout.cli:main"
+
 [project.optional-dependencies]
 dev = ["pytest"]
 

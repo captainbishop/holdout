@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 from hostile import CHEATS, HOSTILE
 
-from holdout import sandbox, tasks
+from holdout import cli, sandbox, tasks
 from holdout.grade import attempt, reference
 
 STARTER = tasks.suite(Path(__file__).parent.parent / "suites" / "starter")
@@ -87,3 +87,12 @@ def test_only_a_sensible_reward_counts(folder, script, expected):
     (folder / "tests" / "test.sh").write_text(script)
     result = grade(tasks.load(folder), "")
     assert (result.reward, result.reason) == expected
+
+
+def test_check_finds_a_reference_solution_that_fails(tmp_path, capsys):
+    for name in ("merge-slots", "sol-amounts"):
+        shutil.copytree(STARTER[name].path, tmp_path / name)
+    script = tmp_path / "sol-amounts" / "solution" / "solve.sh"
+    script.write_text(script.read_text().replace("scaleb(9)", "scaleb(8)"))
+    assert cli.main(["check", str(tmp_path)]) == 1
+    assert capsys.readouterr().out.splitlines() == ["  merge-slots  ok", "  sol-amounts  reference failed, empty files failed"]
