@@ -1,3 +1,5 @@
+import asyncio
+import dataclasses
 import ipaddress
 import json
 import shutil
@@ -7,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from holdout import network, sandbox, tasks
+from holdout import network, proxy, sandbox, tasks
 from holdout.sandbox import File, Limits
 
 FLAKY = tasks.load(Path(__file__).parent.parent / "suites" / "projects" / "flaky-service")
@@ -34,6 +36,37 @@ def left_behind():
     return [sandbox.docker(*listing, "-q", "--filter", f"label={sandbox.LABEL}").stdout.split() for listing in listings]
 
 
+@pytest.mark.parametrize("host,answer,allowed", [
+    ("example.com", "93.184.215.14", True),
+    ("EXAMPLE.com.", "93.184.215.14", True),
+    ("api.example.org", "93.184.215.14", True),
+    ("10.1.2.3", None, True),
+    ("example.com", "10.1.2.3", True),
+    ("example.com", "10.0.0.5", False),
+    ("example.com", "169.254.169.254", False),
+    ("example.com", "::ffff:127.0.0.1", False),
+    ("10.2.2.3", None, False),
+    ("93.184.215.14", None, False),
+])
+def test_the_proxy_allows_only_what_is_listed(monkeypatch, host, answer, allowed):
+    async def lookup(self, name, port, **kwargs):
+        return [(None, None, None, None, (answer, port))]
+
+    monkeypatch.setattr(asyncio.BaseEventLoop, "getaddrinfo", lookup)
+    names, ranges = proxy.parse(["example.com", "*.example.org", "10.1.0.0/16"])
+    assert bool(asyncio.run(proxy.locate(host, 443, names, ranges))) is allowed
+
+
+@pytest.mark.parametrize("host", ["www.example.com", "example.org", "secret.attacker.test"])
+def test_a_name_that_is_not_listed_is_never_looked_up(monkeypatch, host):
+    async def lookup(self, name, port, **kwargs):
+        raise AssertionError("a lookup can carry data out")
+
+    monkeypatch.setattr(asyncio.BaseEventLoop, "getaddrinfo", lookup)
+    names, ranges = proxy.parse(["example.com", "*.example.org"])
+    assert asyncio.run(proxy.locate(host, 443, names, ranges)) is None
+
+
 def test_a_service_is_reachable_and_this_machine_is_not():
     class Hello(BaseHTTPRequestHandler):
         def do_GET(self):
@@ -51,6 +84,23 @@ def test_a_service_is_reachable_and_this_machine_is_not():
         assert fetch(net, *urls) == [200, "failed", "failed", "failed"]
     here.shutdown()
     assert left_behind() == before
+
+
+def test_only_listed_hosts_are_reachable_through_the_proxy(monkeypatch):
+    """Two web servers on another network stand in for the internet, and one is listed."""
+    monkeypatch.setattr(network, "OUTSIDE", "holdout-test-outside")
+    names = ("holdout-test-listed", "holdout-test-unlisted")
+    sandbox.docker("network", "create", network.OUTSIDE)
+    try:
+        for name in names:
+            sandbox.docker("run", "--detach", "--name", name, "--network", network.OUTSIDE, IMAGE, "python3", "-m", "http.server", "80")
+        listed, unlisted = (network._address(name, network.OUTSIDE) for name in names)
+        with network.connect(dataclasses.replace(FLAKY, path=Path("/none"), hosts=(listed,))) as net:
+            assert fetch(net, f"http://{listed}/", f"http://{listed}:8080/", f"http://{unlisted}/") == [200, 403, 403]
+            assert fetch(sandbox.Network(net.name), f"http://{listed}/") == ["failed"]
+    finally:
+        sandbox.docker("rm", "--force", *names)
+        sandbox.docker("network", "rm", network.OUTSIDE)
 
 
 @pytest.mark.parametrize("extra,problem", [

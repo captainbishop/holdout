@@ -1,6 +1,7 @@
-"""Give an attempt its own private network, with the services its task needs.
+"""Give an attempt its own private network, with the services and hosts its task needs.
 
 Services come from the task's docker-compose.yaml and run as sealed as the submission.
+Hosts are reached through a proxy, the only container with a route to the outside.
 """
 
 from __future__ import annotations
@@ -15,10 +16,12 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
-from . import sandbox
-from .sandbox import LABEL, STARTUP, Network, SandboxError, docker
+from . import proxy, sandbox
+from .sandbox import LABEL, STARTUP, Limits, Network, SandboxError, docker
 from .tasks import Task, digest, make
 
+PROXY_IMAGE = "python:3.13-slim"
+OUTSIDE = "bridge"
 GATEWAY = "com.docker.network.bridge.gateway_mode_ipv4"
 MODEL_TIME = 900
 
@@ -136,11 +139,11 @@ def _create(name: str, lifetime: float) -> None:
 @contextmanager
 def connect(task: Task) -> Iterator[Network]:
     """Start what the task needs, and remove it afterwards."""
-    if not task.compose:
+    if not task.compose and not task.hosts:
         yield Network(env=dict(task.env))
         return
 
-    services = read_compose(task.compose)
+    services = read_compose(task.compose) if task.compose else {}
     name = f"holdout-{secrets.token_hex(8)}"
     lifetime = 300 + sum(STARTUP + MODEL_TIME + step.seconds for step in task.steps)
     logs = ["--log-driver", "local", "--log-opt", "max-size=1m"]
@@ -149,6 +152,20 @@ def connect(task: Task) -> Iterator[Network]:
     started: list[str] = []
     _create(name, lifetime)
     try:
+        if task.hosts:
+            if not sandbox.has(PROXY_IMAGE):
+                make(PROXY_IMAGE, None)
+            container = f"{name}-proxy"
+            started.append(container)
+            _do("create", *sandbox.seal(container, Limits(memory_mb=128), Network(OUTSIDE), lifetime), *logs, "--user", "65534:65534",
+                PROXY_IMAGE, "python3", "-I", "-c", Path(proxy.__file__).read_text(), *task.hosts)
+            _do("network", "connect", name, container)
+            _do("start", container)
+            _wait(container, "the proxy", lambda state: "ready" in docker("logs", container).stdout)
+            url = f"http://{_address(container, name)}:{proxy.PORT}"
+            env |= {key: url for key in ("HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy")}
+            env |= {key: ",".join(services) for key in ("NO_PROXY", "no_proxy")}
+
         for service, spec in services.items():
             own = {key: str(value) for key, value in (spec.get("environment") or {}).items() if value is not None}
             if service == "main":

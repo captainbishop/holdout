@@ -94,7 +94,7 @@ The gate also exits 1 if the candidate failed, even once, a task the baseline pa
 
 | Threat | What stops it |
 | --- | --- |
-| Sending data out | No network, except to the task's own services |
+| Sending data out | No network, unless the task lists the hosts it needs |
 | Reading the host | No mounts. Files arrive through stdin into memory |
 | Bugs in the host's kernel | [gVisor](https://gvisor.dev), if Docker has it |
 | Memory, CPU or fork bombs | Hard limits, then the container is killed |
@@ -124,7 +124,7 @@ submission = ["bill/split.py", "bill/report.py"]
 - `[[steps]]` works as in Harbor, with `min_reward`, `workdir/` and either way of combining the scores. The model sees its earlier answers, and the files carry over. See `suites/projects/event-log`.
 - `environment/docker-compose.yaml` can add services, each as sealed as the submission. See `suites/projects/flaky-service`. Settings that would open the sandbox, such as `volumes`, `ports` and `privileged`, are refused.
 - `env` under `[environment]` or `[verifier]` sets environment variables. A value can't copy one from the worker, because the submission could read it.
-- There is no other network, even while the tests run.
+- `network_mode = "allowlist"` with `allowed_hosts` lets programs reach those hosts on ports 80 and 443, through the proxy in `HTTPS_PROXY`. A submission can send an allowed host anything it can read, so list only hosts you'd trust with that. Without this setting there is no network, even while the tests run.
 
 Test the submission from outside, by running it as an unprivileged process and checking what it prints. A test that imports it gets a permission error, because imported code could change the score. If the answer is data and is never run, set `submission_is_data = true` next to `submission` and the tests can read it.
 

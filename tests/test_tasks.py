@@ -37,6 +37,7 @@ def test_a_task_is_read_from_its_folder(folder):
     assert (step.name, step.instruction, step.submission, step.seconds) == ("", "Print 1.\n", ("answer.py",), 90)
     assert step.files("tests") == {"test.sh": File(b"true\n")}
     assert task.limits == Limits(seconds=90, memory_mb=512, cpus=1, scratch_mb=128)
+    assert task.hosts == ()
 
 
 def test_steps_share_tests_and_add_their_own():
@@ -63,6 +64,10 @@ def test_steps_share_tests_and_add_their_own():
     ("timeout_sec = 90", "environment_mode = 'separate'", r"doesn't support `environment_mode` under \[verifier\]"),
     ("cpus = 1", 'os = "windows"', "Linux"),
     ("cpus = 1", 'env = {KEY = "${HOLDOUT_MODEL_KEY}"}', "`KEY` copies a variable from the worker"),
+    ("cpus = 1", 'network_mode = "public"', "allowlist"),
+    ("cpus = 1", "allow_internet = true", "allowlist"),
+    ("cpus = 1", 'network_mode = "allowlist"', "allowed_hosts"),
+    ("cpus = 1", 'network_mode = "allowlist"\nallowed_hosts = ["https://a.com/x"]', "isn't a host name"),
 ])
 def test_what_cannot_be_honoured_is_refused(folder, old, new, problem):
     (folder / "task.toml").write_text(TOML.replace(old, new))

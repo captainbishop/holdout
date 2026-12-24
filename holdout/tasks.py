@@ -10,6 +10,7 @@ made of, relative to /app.
 from __future__ import annotations
 
 import hashlib
+import ipaddress
 import math
 import re
 import tomllib
@@ -28,13 +29,15 @@ SETTINGS = {
         "environment", "verifier", "solution", "steps", "multi_step_reward_strategy",
     },
     "[environment]": {
-        "docker_image", "build_timeout_sec", "cpus", "memory_mb", "storage_mb", "os", "workdir", "env",
+        "docker_image", "build_timeout_sec", "cpus", "memory_mb", "storage_mb", "network_mode", "allowed_hosts",
+        "allow_internet", "os", "workdir", "env",
     },
-    "[verifier]": {"timeout_sec", "env"},
+    "[verifier]": {"timeout_sec", "network_mode", "allowed_hosts", "env"},
     "[solution]": set(),
     "[[steps]]": {"name", "agent", "verifier", "min_reward", "artifacts"},
     "[steps.verifier]": {"timeout_sec"},
 }
+HOST = re.compile(r"(\*\.)?([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)*[a-z0-9]([a-z0-9-]*[a-z0-9])?", re.I)
 IMAGE = re.compile(r"\w[\w./:@-]*")
 STEP = re.compile(r"\w[\w.-]*")
 
@@ -67,6 +70,7 @@ class Task:
     steps: tuple[Step, ...]
     limits: Limits
     prebuilt: str | None = None
+    hosts: tuple[str, ...] = ()
     env: tuple[tuple[str, str], ...] = ()
     last_step_only: bool = False
     submission_is_data: bool = False
@@ -124,6 +128,23 @@ def _limit(table: dict, key: str, default: float) -> float:
     if not isinstance(value, (int, float)) or not math.isfinite(value) or value <= 0:
         raise ValueError(f"`{key}` must be a number above zero")
     return value
+
+
+def _hosts(env: dict, verifier: dict) -> tuple[str, ...]:
+    """Read the network policy. Unlike Harbor, no policy means no network."""
+    chosen = verifier if "network_mode" in verifier else env
+    mode, hosts = chosen.get("network_mode", "no-network"), chosen.get("allowed_hosts", [])
+    if mode == "public" or env.get("allow_internet"):
+        raise ValueError('a submission can\'t have the whole internet; use network_mode = "allowlist" and name the hosts')
+    if mode not in ("no-network", "allowlist") or bool(hosts) != (mode == "allowlist"):
+        raise ValueError('network_mode is "no-network", or "allowlist" with allowed_hosts')
+    for host in hosts:
+        try:
+            ipaddress.ip_network(host)
+        except ValueError:
+            if not HOST.fullmatch(host):
+                raise ValueError(f"allowed_hosts has {host!r}, which isn't a host name, address or range") from None
+    return tuple(hosts)
 
 
 def _env(*tables: dict) -> tuple[tuple[str, str], ...]:
@@ -189,6 +210,7 @@ def _load(path: Path) -> Task:
             scratch_mb=int(_limit(env, "storage_mb", 64)),
         ),
         prebuilt=env.get("docker_image"),
+        hosts=_hosts(env, config.get("verifier", {})),
         env=_env(env, config.get("verifier", {})),
         last_step_only=config.get("multi_step_reward_strategy", "mean") == "final",
         submission_is_data=bool(meta.get("submission_is_data")),
