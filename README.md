@@ -155,6 +155,8 @@ holdout serve --host 0.0.0.0 --cert cert.pem --key key.pem --db postgresql://use
 
 List every server in `HOLDOUT_URL`, separated by commas, and workers move to the next one when one stops answering. Postgres then needs a standby of its own.
 
+`python tests/load.py` measures how many running jobs a server can keep up with. On two processors, shared with the database and the test itself, one server managed 240 jobs on SQLite and 160 on Postgres. Every job printed without pause, which is the most work a job can make.
+
 ## Tests
 
 ```bash
