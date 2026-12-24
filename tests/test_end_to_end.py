@@ -8,8 +8,9 @@ import time
 from pathlib import Path
 
 import pytest
+from model_api import serve, stream
 
-from holdout import sandbox, worker
+from holdout import cli, sandbox, worker
 from holdout.client import Client
 from holdout.grade import Grade
 from holdout.tasks import digest, suite
@@ -104,6 +105,45 @@ def test_a_worker_survives_a_server_restart(tmp_path):
             proc and proc.kill()
 
 
+@pytest.fixture
+def workers(server):
+    procs = [start("worker", str(SUITE), "--slots", "1", env=server) for _ in range(2)]
+    yield
+    for proc in procs:
+        proc.kill()
+
+
+def call(server, *args):
+    """Run a command to the end and return its exit code and output."""
+    proc = start(*args, env=server)
+    return proc.communicate(timeout=120)[0], proc.returncode
+
+
+def test_a_run_can_be_followed_and_looked_up_later(server, workers):
+    out, code = call(server, "run", str(SUITE), "--name", "reference")
+    assert code == 0, out
+    assert "[merge-slots #0] 6 of 6 cases passed" in out
+    assert "100% average pass rate over 6 tasks (95% interval 54% to 100%)" in out
+    run = re.search(r"Run (\w+)", out)[1]
+    assert re.fullmatch(rf"{run}  .*  6/6 passed  reference\n", call(server, "list")[0])
+    assert call(server, "show", run)[0].strip() in out
+    assert "[merge-slots #0] 6 of 6 cases passed" in call(server, "logs", run)[0]
+
+
+def test_a_model_is_asked_and_its_answers_are_graded(server):
+    """The model here gives the right answer to one task, and the same answer to the rest."""
+    code = (SUITE / "merge-slots" / "solution" / "solve.sh").read_text().split("<<'PY'\n")[1].removesuffix("PY\n")
+    with serve(lambda: (200, {}, stream(f"```python\n{code}```"))) as (url, requests):
+        proc = start("worker", str(SUITE), "--slots", "2", env={**server, "HOLDOUT_MODEL_URL": url, "HOLDOUT_MODEL_KEY": "k"})
+        try:
+            out, status = call(server, "run", str(SUITE), "--name", "m", "--model", "m", "--max-tokens", "9000")
+        finally:
+            proc.kill()
+    assert status == 0, out
+    assert re.search(r"merge-slots +1/1\n", out) and out.count("0/1  failed") == 5
+    assert [request["max_tokens"] for request in requests] == [9000] * 6
+
+
 def test_a_sandbox_that_keeps_dying_scores_zero(server, monkeypatch):
     """A submission that brings the sandbox down gets three tries, then the blame."""
     def dies(*args, **options):
@@ -140,3 +180,38 @@ def test_a_suite_edited_under_a_worker_is_not_graded(server, tmp_path, monkeypat
     [job] = client.get(f"/runs/{job['run']}")["jobs"]
     assert job["reward"] is None and "edited after this worker started" in job["reason"]
     assert started == ([True] if when == "during" else [])
+
+
+def test_a_run_that_no_worker_takes_says_so(monkeypatch, capsys):
+    class Server:
+        states = iter(["queued", "queued", "done"])
+
+        def get(self, path):
+            return [] if "logs" in path else {"jobs": [{"state": next(self.states), "tries": 0}]}
+
+    monkeypatch.setattr(cli, "HINT", 0)
+    cli.follow(Server(), "r")
+    assert capsys.readouterr().err.count("No worker has started on this yet") == 1
+
+
+def test_following_a_run_survives_a_server_restart(tmp_path):
+    env = {"HOLDOUT_TOKEN": "secret", "HOLDOUT_URL": "http://127.0.0.1:8721"}
+    args = ("serve", "--port", "8721", "--db", str(tmp_path / "f.db"))
+    first, second = start(*args, env=env), None
+    first.stdout.readline()
+    client = Client(env["HOLDOUT_URL"], "secret")
+    (tmp_path / "slow").mkdir()
+    for name in suite(SUITE):
+        (tmp_path / "slow" / f"{name}.py").write_text(SLOW if name == "merge-slots" else "")
+    w = start("worker", str(SUITE), "--slots", "2", env=env)
+    run = start("run", str(SUITE), "--name", "slow", "--submissions", str(tmp_path / "slow"), env=env)
+    try:
+        wait(lambda: any(client.get(f"/runs/{r['id']}/logs") for r in client.get("/runs")))
+        first.kill()
+        first.wait()
+        second = start(*args, env=env)
+        out = run.communicate(timeout=90)[0]
+        assert run.returncode == 0 and "average pass rate over 6 tasks" in out, out
+    finally:
+        for proc in (first, second, w, run):
+            proc and proc.kill()

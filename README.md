@@ -5,6 +5,7 @@
 <p align="center">
   <a href="#the-sandbox"><img src="https://img.shields.io/badge/Sandbox-Docker%20%2B%20gVisor-246047?style=flat-square" alt="Sandboxed with Docker and gVisor"></a>
   <a href="#writing-a-task"><img src="https://img.shields.io/badge/Tasks-Harbor%20format-394149?style=flat-square" alt="Tasks in Harbor's format"></a>
+  <a href="#try-it"><img src="https://img.shields.io/badge/Models-any%20OpenAI--compatible%20API-394149?style=flat-square" alt="Works with any OpenAI-compatible API"></a>
   <a href="#try-it"><img src="https://img.shields.io/badge/Python-3.11%2B-394149?style=flat-square&amp;logo=python&amp;logoColor=white" alt="Python 3.11 or later"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-394149?style=flat-square" alt="MIT License"></a>
 </p>
@@ -24,7 +25,7 @@
 
 To test a model that writes code, you have to run code you can't trust. It might loop forever, fill the disk, go looking for the answers or give itself full marks. Then the next version lands with a better average, and nobody notices what it forgot how to do.
 
-Holdout sends a model a set of tasks, runs every answer in its own sealed container and grades it from outside. Workers on as many machines as you like share one queue, stream output while the code runs, and pick up each other's jobs if one dies. [How it works](#how-it-works)
+Holdout sends a model a set of tasks, runs every answer in its own sealed container and grades it from outside. Workers on as many machines as you like share one queue, stream output while the code runs, and pick up each other's jobs if one dies. Scores come with a 95% confidence interval. [How it works](#how-it-works)
 
 The sandbox is tested against programs that attack it. They try to kill the grader, forge the result, read the answers and use up the machine. If Docker has gVisor, a submission runs on gVisor's kernel instead of the host's. [What stops each attack](#the-sandbox)
 
@@ -36,13 +37,27 @@ You need Docker and Python 3.11 or later. Holdout has no Python dependencies. It
 
 ```bash
 pip install -e .
-holdout check suites/starter
+holdout serve                                  # terminal 1
+holdout worker suites/starter                  # terminal 2
+holdout run suites/starter --name reference    # terminal 3
 ```
+
+Without `--model`, `run` grades each task's own reference solution, so every task should pass. To test a model behind any OpenAI-compatible API, start the worker with `HOLDOUT_MODEL_KEY` set:
+
+```bash
+holdout run suites/starter --name candidate --model <model id> --attempts 5
+```
+
+The default API is Fireworks. To use another, set `HOLDOUT_MODEL_URL` on the worker. When the API is busy, the worker waits and asks again for up to ten minutes. A model gets up to 16,384 tokens for each reply, thinking included. If it runs out, the answer scores zero and `holdout show` says why. To give it more, use `--max-tokens`.
+
+To grade files you already have, put them in a folder, name each one after its task, such as `merge-slots.py`, and pass the folder with `--submissions`. Every folder you pass is one attempt.
 
 ## Commands
 
 | Command | What it does |
 | --- | --- |
+| `holdout run SUITE` | Queues a run for a model, for files you already have or for the reference solutions, and follows it live. |
+| `holdout list`, `show`, `logs` | Find a run and read its results or output. |
 | `holdout check SUITE` | Tests the suite itself. Reference solutions must pass and empty files must fail. |
 | `holdout worker SUITE` | Runs jobs from the queue. Start one on each machine. |
 | `holdout serve` | Holds the queue, the results and the logs. |
@@ -55,7 +70,7 @@ holdout check suites/starter
 
 ```mermaid
 flowchart LR
-  S["Server<br/>queue, results and logs<br/>in SQLite"]
+  CLI["holdout run"] -->|HTTP| S["Server<br/>queue, results and logs<br/>in SQLite"]
   W1["Worker"] -->|claim, renew, finish| S
   W2["Worker on another machine"] -->|claim, renew, finish| S
   W1 --> C1["Sealed container per attempt"]
@@ -69,6 +84,8 @@ Output travels with the renewals, up to four times a second, so you can watch a 
 A worker only takes runs of the exact suite it started with, so the same tests grade every attempt. After you edit a suite, restart its workers.
 
 A submission that hangs, crashes or floods its output scores zero. If Docker or the model API fails, the job gets up to three tries and is then marked as an error. A submission that still brings the whole sandbox down on the third try scores zero as well.
+
+Intervals are calculated over tasks, because attempts at the same task tend to pass or fail together.
 
 ## The sandbox
 

@@ -3,12 +3,85 @@ from __future__ import annotations
 import argparse
 import logging
 import os
+import secrets
 import sys
+import time
+from pathlib import Path
 
-from . import sandbox, server, tasks, worker
+from . import sandbox, server, stats, tasks, worker
 from .client import Client
-from .grade import attempt, reference
+from .grade import Answer, attempt, reference
 from .store import Store
+
+
+# Seconds to wait before pointing out that no worker has taken a job.
+HINT = 10
+
+
+def pct(x: float) -> str:
+    return f"{x:.0%}"
+
+
+def when(at: float) -> str:
+    return time.strftime("%Y-%m-%d %H:%M", time.localtime(at))
+
+
+def show(run: dict) -> None:
+    got, issues = stats.rates(run), stats.problems(run)
+    width = max(len(j["task"]) for j in run["jobs"])
+    by_task = {}
+    for job in run["jobs"]:
+        by_task.setdefault(job["task"], []).append(job)
+    for task, jobs in by_task.items():
+        why = sorted({j["reason"] for j in jobs if j["reason"] and j["reason"] != "passed"})
+        done = sum(j["state"] == "done" for j in jobs)
+        passed = sum(j["reward"] == 1 for j in jobs)
+        print(f"  {task:<{width}}  {passed}/{done}  {', '.join(why)}".rstrip())
+    if got:
+        low, high = stats.interval(list(got.values()))
+        print(f"\n{pct(sum(got.values()) / len(got))} average pass rate over {len(got)} tasks (95% interval {pct(low)} to {pct(high)})")
+    if issues:
+        print("Incomplete: " + ", ".join(issues))
+
+
+def patient(client: Client, path: str):
+    """Ask the server, and give it a minute to come back if it's restarting."""
+    end = time.monotonic() + 60
+    while True:
+        try:
+            return client.get(path)
+        except OSError:
+            if time.monotonic() > end:
+                raise
+            time.sleep(1)
+
+
+def follow(client: Client, run: str) -> dict:
+    after, partial, hint = 0, {}, time.monotonic() + HINT
+    while True:
+        found = patient(client, f"/runs/{run}")
+        while batch := patient(client, f"/runs/{run}/logs?after={after}"):
+            for line in batch:
+                after, key = line["seq"], f"{line['task']} #{line['attempt']}"
+                *whole, partial[key] = (partial.get(key, "") + line["text"]).split("\n")
+                for text in filter(str.strip, whole):
+                    print(f"[{key}] {text}", flush=True)
+        if all(j["state"] in ("done", "error") for j in found["jobs"]):
+            return found
+        if hint and time.monotonic() > hint:
+            hint = None
+            if not any(j["tries"] for j in found["jobs"]):
+                print("No worker has started on this yet. Check that one is running, and restart it if you've edited the suite.", file=sys.stderr, flush=True)
+        time.sleep(0.25)
+
+
+def read_answers(folder: Path, task: tasks.Task) -> list[Answer]:
+    """Read one attempt at a task from FOLDER/<task>, with the extension the task asks for."""
+    [step] = task.steps
+    path = folder / f"{task.name}{Path(step.submission).suffix}"
+    if not path.is_file():
+        raise SystemExit(f"{path} is missing")
+    return [{step.submission: path.read_text()}]
 
 
 def cmd_serve(args) -> int:
@@ -24,6 +97,45 @@ def cmd_serve(args) -> int:
 
 def cmd_worker(args) -> int:
     worker.serve(args.client, args.suite, args.slots, once=args.once)
+    return 0
+
+
+def cmd_run(args) -> int:
+    suite = tasks.suite(args.suite)
+    body = {
+        "id": secrets.token_hex(8), "name": args.name, "suite": tasks.digest(Path(args.suite).resolve()),
+        "tasks": list(suite), "attempts": args.attempts, "solver": {"kind": "reference"},
+    }
+    if args.model:
+        body["solver"] = {"kind": "model", "model": args.model, "max_tokens": args.max_tokens}
+        if args.temperature is not None:
+            body["solver"]["temperature"] = args.temperature
+    elif args.submissions:
+        body |= {"solver": {"kind": "given"}, "attempts": len(args.submissions)}
+        body["answers"] = {name: [read_answers(Path(folder), task) for folder in args.submissions] for name, task in suite.items()}
+    run = args.client.post("/runs", body)["id"]
+    print(f"Run {run}", flush=True)
+    if args.detach:
+        return 0
+    found = follow(args.client, run)
+    print()
+    show(found)
+    return 1 if stats.problems(found) else 0
+
+
+def cmd_show(args) -> int:
+    show(args.client.get(f"/runs/{args.id}"))
+    return 0
+
+
+def cmd_logs(args) -> int:
+    follow(args.client, args.id)
+    return 0
+
+
+def cmd_list(args) -> int:
+    for r in args.client.get("/runs"):
+        print(f"{r['id']}  {when(r['created'])}  {r['passed']}/{r['jobs']} passed  {r['name']}")
     return 0
 
 
@@ -59,6 +171,19 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--slots", type=int, default=os.cpu_count() or 1, help="jobs to run at once")
     p.add_argument("--once", action="store_true", help="exit when every job is finished")
     p.add_argument("--runtime", help="container runtime; the default is gVisor (runsc) if Docker has it")
+    p = add("run", cmd_run, "queue a run and follow it")
+    p.add_argument("suite")
+    p.add_argument("--name", required=True)
+    p.add_argument("--attempts", type=int, default=1, help="attempts at each task")
+    p.add_argument("--max-tokens", type=int, default=16384, help="the most tokens a model can use for one reply (default 16384)")
+    p.add_argument("--temperature", type=float, help="the default is the API's own")
+    p.add_argument("--detach", action="store_true", help="queue the run and return")
+    source = p.add_mutually_exclusive_group()
+    source.add_argument("--model", help="ask this model for each answer")
+    source.add_argument("--submissions", metavar="FOLDER", nargs="+", help="grade files you already have, one folder for each attempt")
+    add("list", cmd_list, "list runs")
+    for name, func, text in (("show", cmd_show, "show a run's results"), ("logs", cmd_logs, "follow a run's output")):
+        add(name, func, text).add_argument("id")
     p = add("check", cmd_check, "check that reference solutions pass and empty files fail")
     p.add_argument("suite")
     p.add_argument("--runtime", help="container runtime; the default is gVisor (runsc) if Docker has it")
