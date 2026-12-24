@@ -123,6 +123,7 @@ submission = ["bill/split.py", "bill/report.py"]
 - Files that the image has in `/app` are there when the submission runs. `suites/projects/split-bill` is an example.
 - `[[steps]]` works as in Harbor, with `min_reward`, `workdir/` and either way of combining the scores. The model sees its earlier answers, and the files carry over. See `suites/projects/event-log`.
 - `environment/docker-compose.yaml` can add services, each as sealed as the submission. See `suites/projects/flaky-service`. Settings that would open the sandbox, such as `volumes`, `ports` and `privileged`, are refused.
+- `env` under `[environment]` or `[verifier]` sets environment variables. A value can't copy one from the worker, because the submission could read it.
 - There is no other network, even while the tests run.
 
 Test the submission from outside, by running it as an unprivileged process and checking what it prints. A test that imports it gets a permission error, because imported code could change the score. If the answer is data and is never run, set `submission_is_data = true` next to `submission` and the tests can read it.

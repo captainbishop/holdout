@@ -28,9 +28,9 @@ SETTINGS = {
         "environment", "verifier", "solution", "steps", "multi_step_reward_strategy",
     },
     "[environment]": {
-        "docker_image", "build_timeout_sec", "cpus", "memory_mb", "storage_mb", "os", "workdir",
+        "docker_image", "build_timeout_sec", "cpus", "memory_mb", "storage_mb", "os", "workdir", "env",
     },
-    "[verifier]": {"timeout_sec"},
+    "[verifier]": {"timeout_sec", "env"},
     "[solution]": set(),
     "[[steps]]": {"name", "agent", "verifier", "min_reward", "artifacts"},
     "[steps.verifier]": {"timeout_sec"},
@@ -67,6 +67,7 @@ class Task:
     steps: tuple[Step, ...]
     limits: Limits
     prebuilt: str | None = None
+    env: tuple[tuple[str, str], ...] = ()
     last_step_only: bool = False
     submission_is_data: bool = False
     version: str = ""
@@ -125,6 +126,13 @@ def _limit(table: dict, key: str, default: float) -> float:
     return value
 
 
+def _env(*tables: dict) -> tuple[tuple[str, str], ...]:
+    found = {key: str(value) for table in tables for key, value in table.get("env", {}).items()}
+    if copied := [key for key, value in found.items() if "${" in value]:
+        raise ValueError(f"`{copied[0]}` copies a variable from the worker, and the submission could read it")
+    return tuple(found.items())
+
+
 def _submission(wanted: object, step: str) -> tuple[str, ...]:
     """Read `submission`: a file, a list of files, or a table with one of those for each step."""
     if isinstance(wanted, dict):
@@ -181,6 +189,7 @@ def _load(path: Path) -> Task:
             scratch_mb=int(_limit(env, "storage_mb", 64)),
         ),
         prebuilt=env.get("docker_image"),
+        env=_env(env, config.get("verifier", {})),
         last_step_only=config.get("multi_step_reward_strategy", "mean") == "final",
         submission_is_data=bool(meta.get("submission_is_data")),
         version=digest(path),

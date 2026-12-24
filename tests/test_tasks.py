@@ -62,6 +62,7 @@ def test_steps_share_tests_and_add_their_own():
     ("cpus = 1", "gpus = 1", r"doesn't support `gpus` under \[environment\]"),
     ("timeout_sec = 90", "environment_mode = 'separate'", r"doesn't support `environment_mode` under \[verifier\]"),
     ("cpus = 1", 'os = "windows"', "Linux"),
+    ("cpus = 1", 'env = {KEY = "${HOLDOUT_MODEL_KEY}"}', "`KEY` copies a variable from the worker"),
 ])
 def test_what_cannot_be_honoured_is_refused(folder, old, new, problem):
     (folder / "task.toml").write_text(TOML.replace(old, new))

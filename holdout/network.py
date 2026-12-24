@@ -137,7 +137,7 @@ def _create(name: str, lifetime: float) -> None:
 def connect(task: Task) -> Iterator[Network]:
     """Start what the task needs, and remove it afterwards."""
     if not task.compose:
-        yield Network()
+        yield Network(env=dict(task.env))
         return
 
     services = read_compose(task.compose)
@@ -145,7 +145,7 @@ def connect(task: Task) -> Iterator[Network]:
     lifetime = 300 + sum(STARTUP + MODEL_TIME + step.seconds for step in task.steps)
     logs = ["--log-driver", "local", "--log-opt", "max-size=1m"]
     hosts: dict[str, str] = {}
-    env: dict[str, str] = {}
+    env = dict(task.env)
     started: list[str] = []
     _create(name, lifetime)
     try:

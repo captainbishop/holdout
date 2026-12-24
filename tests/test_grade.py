@@ -91,6 +91,13 @@ def test_only_a_sensible_reward_counts(folder, script, expected):
     assert (result.reward, result.reason) == expected
 
 
+def test_a_task_can_set_environment_variables(folder):
+    config = folder / "task.toml"
+    config.write_text(config.read_text().replace("cpus = 1", 'cpus = 1\nenv = {REWARD = "0.25"}'))
+    (folder / "tests" / "test.sh").write_text('echo "$REWARD" > /logs/verifier/reward.txt')
+    assert grade(tasks.load(folder), "").reward == 0.25
+
+
 def test_a_failed_threshold_stops_the_task():
     task, asked = PROJECTS["event-log"], []
 
