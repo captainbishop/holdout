@@ -1,0 +1,80 @@
+name: fireworks
+on:
+  workflow_dispatch:
+    inputs:
+      baseline:
+        description: The model you use now
+        default: accounts/fireworks/models/deepseek-v4p1-flash-1017
+      candidate:
+        description: The model you might switch to
+        default: accounts/fireworks/models/deepseek-v4p1-flash-1214
+permissions:
+  contents: read
+  id-token: write
+  attestations: write
+jobs:
+  fireworks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      HOLDOUT_RUNTIME: runsc
+      BASELINE: ${{ inputs.baseline }}
+      CANDIDATE: ${{ inputs.candidate }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Install gVisor
+        run: |
+          curl -fsSL https://gvisor.dev/archive.key | sudo gpg --dearmor -o /usr/share/keyrings/gvisor.gpg
+          echo "deb [arch=amd64 signed-by=/usr/share/keyrings/gvisor.gpg] https://storage.googleapis.com/gvisor/releases release main" | sudo tee /etc/apt/sources.list.d/gvisor.list
+          sudo apt-get update
+          sudo apt-get install -y runsc
+          sudo runsc install
+          sudo systemctl reload docker
+      - run: pip install -e .
+      - run: holdout check suites/starter
+      - name: Run both models
+        env:
+          HOLDOUT_MODEL_KEY: ${{ secrets.FIREWORKS_API_KEY }}
+        run: |
+          ask() {
+            run=$(holdout run suites/starter --name "${2##*/}" --model "$2" --attempts 5 --detach | cut -d' ' -f2)
+            holdout logs "$run"
+            holdout save "$run" "runs/$1.json"
+          }
+
+          mkdir runs
+          trap 'kill $(jobs -p)' EXIT
+          holdout serve &
+          until curl -fs -o /dev/null http://127.0.0.1:8700/runs; do sleep 0.2; done
+          holdout worker suites/starter --slots 4 &
+          ask baseline "$BASELINE"
+          ask candidate "$CANDIDATE"
+      - name: Compare them
+        run: |
+          {
+            echo '```'
+            echo "$BASELINE"
+            holdout show runs/baseline.json
+            echo
+            echo "$CANDIDATE"
+            holdout show runs/candidate.json
+            echo
+            # Exit code 1 means HOLD, which is a valid result. Anything else is an error.
+            holdout gate runs/baseline.json runs/candidate.json || [ $? -eq 1 ]
+            echo '```'
+          } | tee "$GITHUB_STEP_SUMMARY"
+      - name: Show every answer
+        run: cat runs/*.json
+      - uses: actions/attest@v4
+        with:
+          subject-path: runs/*.json
+      - uses: actions/upload-artifact@v7
+        with:
+          name: runs
+          path: runs
