@@ -30,6 +30,7 @@ CREATE TABLE IF NOT EXISTS jobs (
     state TEXT NOT NULL DEFAULT 'queued', tries INTEGER NOT NULL DEFAULT 0,
     worker TEXT, token TEXT, lease_until DOUBLE PRECISION,
     reward DOUBLE PRECISION, reason TEXT, seconds DOUBLE PRECISION, finished DOUBLE PRECISION,
+    tokens_in BIGINT, tokens_out BIGINT,
     UNIQUE (run, task, attempt)
 );
 CREATE INDEX IF NOT EXISTS jobs_open ON jobs(id) WHERE state IN ('queued', 'leased');
@@ -43,6 +44,13 @@ CREATE TABLE IF NOT EXISTS workers (
 """
 
 
+def _upgrade(execute: Callable) -> None:
+    """Add the columns an older database doesn't have. ALTER TABLE waits for every other server, so look first."""
+    if "tokens_out" not in [column[0] for column in execute("SELECT * FROM jobs LIMIT 0").description]:
+        for name in ("tokens_in", "tokens_out"):
+            execute(f"ALTER TABLE jobs ADD COLUMN {name} BIGINT")
+
+
 class Sqlite:
     # AUTOINCREMENT never reuses a number. A reader asks for the lines after the last one it
     # saw, so it would miss a line that reused an old number.
@@ -54,6 +62,7 @@ class Sqlite:
         self._db.row_factory = sqlite3.Row
         self._db.executescript("PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON;")
         self._db.executescript(SCHEMA.format(serial=self.serial))
+        _upgrade(self._db.execute)
 
     @contextmanager
     def transaction(self) -> Iterator[Callable]:
@@ -96,6 +105,7 @@ class Postgres:
             # Two servers starting together would otherwise race to create the tables.
             db.execute("SELECT pg_advisory_xact_lock(4841)")
             db.execute(SCHEMA.format(serial=self.serial))
+            _upgrade(db.execute)
 
     @contextmanager
     def transaction(self) -> Iterator[Callable]:
@@ -199,11 +209,13 @@ class Store:
                 execute("INSERT INTO logs (job, at, text) VALUES (?, ?, ?)", (job, now, text.replace("\0", "\ufffd")))
             return bool(held)
 
-    def finish(self, job: int, token: str, reward: float, reason: str, seconds: float, answers: list) -> bool:
+    def finish(
+        self, job: int, token: str, reward: float, reason: str, seconds: float, answers: list, tokens: list[int] | None = None,
+    ) -> bool:
         return self._change(
-            "UPDATE jobs SET state = 'done', reward = ?, reason = ?, seconds = ?, answers = ?, finished = ? "
+            "UPDATE jobs SET state = 'done', reward = ?, reason = ?, seconds = ?, answers = ?, finished = ?, tokens_in = ?, tokens_out = ? "
             "WHERE id = ? AND token = ? AND state = 'leased'",
-            (reward, reason, seconds, json.dumps(answers), self.clock(), job, token))
+            (reward, reason, seconds, json.dumps(answers), self.clock(), *(tokens or (None, None)), job, token))
 
     def fail(self, job: int, token: str, reason: str) -> bool:
         """Report an infrastructure fault. The job goes back in the queue until its tries run out."""
@@ -217,7 +229,8 @@ class Store:
         if not found:
             return None
         jobs = self._read(
-            "SELECT id, task, attempt, state, tries, worker, reward, reason, seconds, finished FROM jobs WHERE run = ? ORDER BY task, attempt", (run,))
+            "SELECT id, task, attempt, state, tries, worker, reward, reason, seconds, finished, tokens_in, tokens_out "
+            "FROM jobs WHERE run = ? ORDER BY task, attempt", (run,))
         return {**found[0], "solver": json.loads(found[0]["solver"]), "jobs": jobs}
 
     def runs(self) -> list[dict]:

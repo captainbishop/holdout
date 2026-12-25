@@ -47,32 +47,34 @@ def _request(step: Step) -> str:
     )
 
 
-def _read(response: http.client.HTTPResponse, cancelled: threading.Event) -> tuple[str, str]:
-    """Put a streamed reply together. Return its text and the reason it ended."""
+def _read(response: http.client.HTTPResponse, cancelled: threading.Event) -> tuple[str, str, dict]:
+    """Put a streamed reply together. Return its text, the reason it ended and the tokens it used."""
     if "json" in response.headers.get("Content-Type", ""):
         # Some servers send the whole reply at once anyway.
-        choice = json.load(response)["choices"][0]
-        return choice["message"]["content"] or "", choice.get("finish_reason") or "stop"
-    text, ended = "", None
+        whole = json.load(response)
+        choice = whole["choices"][0]
+        return choice["message"]["content"] or "", choice.get("finish_reason") or "stop", whole.get("usage") or {}
+    text, ended, usage = "", None, {}
     for line in response:
         if cancelled.is_set():
             raise RuntimeError("cancelled")
         if not line.startswith(b"data:"):
             continue
         if line[5:].strip() == b"[DONE]":
-            return text, ended or "stop"
+            return text, ended or "stop", usage
         event = json.loads(line[5:])
         if event.get("error"):
             raise RuntimeError(f"model API failed partway through: {str(event['error'])[:200]}")
+        usage = event.get("usage") or usage
         for choice in event.get("choices") or []:
             text += (choice.get("delta") or {}).get("content") or ""
             ended = choice.get("finish_reason") or ended
     if ended is None:
         raise ConnectionError("it stopped partway through")
-    return text, ended
+    return text, ended, usage
 
 
-def call(url: str, key: str, body: dict, cancelled: threading.Event) -> tuple[str, str]:
+def call(url: str, key: str, body: dict, cancelled: threading.Event) -> tuple[str, str, dict]:
     """Ask a model API for a reply. When it's busy, wait and try again for up to ten minutes."""
     # Some APIs turn Python's own user agent away.
     headers = {"Content-Type": "application/json", "Authorization": f"Bearer {key}", "User-Agent": "holdout"}
@@ -108,6 +110,8 @@ class Model:
 
     def __init__(self, options: dict, cancelled: threading.Event):
         self.messages, self.cancelled = [], cancelled
+        # Tokens in and out so far, or None if the API doesn't count them.
+        self.tokens: list[int] | None = None
         # Fireworks only sends a long reply as a stream.
         self.body = {**options, "messages": self.messages, "stream": True}
         del self.body["kind"]
@@ -118,7 +122,10 @@ class Model:
 
     def __call__(self, step: Step, files: Answer) -> Answer:
         self.messages.append({"role": "user", "content": _request(step)})
-        reply, ended = call(f"{self.url}/chat/completions", self.key, self.body, self.cancelled)
+        reply, ended, usage = call(f"{self.url}/chat/completions", self.key, self.body, self.cancelled)
+        if "completion_tokens" in usage:
+            before = self.tokens or [0, 0]
+            self.tokens = [before[0] + usage.get("prompt_tokens", 0), before[1] + usage["completion_tokens"]]
         if ended == "length":
             raise NoAnswer("reply cut off at the token limit")
         self.messages.append({"role": "assistant", "content": reply})

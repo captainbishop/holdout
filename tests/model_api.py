@@ -10,7 +10,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 def stream(text, ended="stop"):
     """A reply as Fireworks streams it: a word at a time, then the reason it ended, then the token count."""
     words = [{"choices": [{"delta": {"content": word}, "finish_reason": None}]} for word in re.findall(r"\s*\S+\s*", text)]
-    last = [{"choices": [{"delta": {}, "finish_reason": ended}]}, {"choices": [], "usage": {"total_tokens": 9}}]
+    last = [{"choices": [{"delta": {}, "finish_reason": ended}]}, {"choices": [], "usage": {"prompt_tokens": 4, "completion_tokens": 5}}]
     sent = ["data: " + json.dumps(event) for event in ({"choices": [{"delta": {"role": "assistant"}}]}, *words, *last)]
     return "\n\n".join([": keep-alive", *sent, "data: [DONE]", ""])
 

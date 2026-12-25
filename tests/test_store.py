@@ -148,6 +148,41 @@ def test_a_reader_never_misses_a_log_line(stores):
     assert len(seen) == len(set(seen)) == 320
 
 
+def test_a_database_from_before_tokens_were_counted_still_works(where):
+    old = Store(where)
+    run = new(old)
+    with old.db.transaction() as execute:
+        execute("ALTER TABLE jobs DROP COLUMN tokens_in")
+        execute("ALTER TABLE jobs DROP COLUMN tokens_out")
+    old.close()
+    store = Store(where)
+    job = store.claim("w", "s")
+    assert store.finish(job["id"], job["token"], 1, "passed", 1, [], [120, 45])
+    [job] = store.run(run)["jobs"]
+    store.close()
+    assert (job["tokens_in"], job["tokens_out"]) == (120, 45)
+
+
+def test_a_server_can_start_while_the_others_are_busy(where, stores):
+    new(stores[0], tasks=[f"t{i}" for i in range(8)])
+    jobs, stop, kept = [stores[0].claim("w", "s") for _ in range(8)], threading.Event(), []
+
+    def hold(job, s):
+        while not stop.is_set():
+            assert s.renew(job["id"], job["token"], "still here")
+        kept.append(job["id"])
+
+    threads = [threading.Thread(target=hold, args=(job, stores[i % 4])) for i, job in enumerate(jobs)]
+    [t.start() for t in threads]
+    try:
+        for _ in range(10):
+            Store(where).close()
+    finally:
+        stop.set()
+        [t.join() for t in threads]
+    assert len(kept) == 8
+
+
 def test_asking_twice_for_the_same_run_queues_it_once(store):
     for _ in range(2):
         store.create("r", "s", ["a", "b"], 2, {"kind": "reference"}, run="same")

@@ -102,7 +102,7 @@ holdout run suites/starter --name candidate --model <model id> --attempts 5
 holdout gate <baseline run> <candidate run>
 ```
 
-The default API is Fireworks. To use another, set `HOLDOUT_MODEL_URL` on the worker. When the API is busy, the worker waits and asks again for up to ten minutes. A model gets up to 16,384 tokens for each reply, thinking included. If it runs out, the answer scores zero and `holdout show` says why. To give it more, use `--max-tokens`.
+The default API is Fireworks. To use another, set `HOLDOUT_MODEL_URL` on the worker. When the API is busy, the worker waits and asks again for up to ten minutes. A model gets up to 16,384 tokens for each reply, thinking included. If it runs out, the answer scores zero and `holdout show` says why. To give it more, use `--max-tokens`. `holdout show` also adds up the tokens a run used, if the API counts them.
 
 To try it without an API key, fork this repository and start the `gate` workflow from the Actions tab. It runs two open models, Qwen3 8B and Qwen3.5 9B, on the free machine GitHub gives public repositories, and compares them on `suites/starter`.
 

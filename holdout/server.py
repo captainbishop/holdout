@@ -51,7 +51,7 @@ def routes(store: Store) -> tuple[list, list]:
         ("POST", r"/claim", lambda m, q, b: (200, store.claim(b["worker"], b["suite"]))),
         ("POST", r"/jobs/(\d+)/renew", lambda m, q, b: (200, store.renew(int(m[1]), b["token"], b.get("text", "")))),
         ("POST", r"/jobs/(\d+)/finish", lambda m, q, b: (200, store.finish(
-            int(m[1]), b["token"], float(b["reward"]), b["reason"], float(b["seconds"]), b["answers"]))),
+            int(m[1]), b["token"], float(b["reward"]), b["reason"], float(b["seconds"]), b["answers"], b.get("tokens")))),
         ("POST", r"/jobs/(\d+)/fail", lambda m, q, b: (200, store.fail(int(m[1]), b["token"], b["reason"]))),
     ]
     owner = [

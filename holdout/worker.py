@@ -85,15 +85,18 @@ class Lease:
 
 def work(client: Client, suite: dict[str, tasks.Task], job: dict) -> None:
     with Lease(client, job) as lease:
+        ask = None
         try:
             task = suite[job["task"]]
             task.check_version()
-            grade = attempt(task, solver(task, job, lease.lost), on_output=lease.write, cancelled=lease.lost)
+            ask = solver(task, job, lease.lost)
+            grade = attempt(task, ask, on_output=lease.write, cancelled=lease.lost)
             task.check_version()
         except sandbox.SandboxDied as err:
             # Once can be bad luck. If it still happens on the last try, blame the submission.
             if job["last_try"]:
-                lease.report("finish", {"reward": 0, "reason": "sandbox died", "seconds": 0, "answers": job["answers"]})
+                lease.report("finish", {
+                    "reward": 0, "reason": "sandbox died", "seconds": 0, "answers": job["answers"], "tokens": getattr(ask, "tokens", None)})
             else:
                 lease.report("fail", {"reason": str(err)})
         except Exception as err:
@@ -101,7 +104,8 @@ def work(client: Client, suite: dict[str, tasks.Task], job: dict) -> None:
             lease.report("fail", {"reason": f"{type(err).__name__}: {err}"})
         else:
             lease.report("finish", {
-                "reward": grade.reward, "reason": grade.reason, "seconds": grade.seconds, "answers": grade.answers})
+                "reward": grade.reward, "reason": grade.reason, "seconds": grade.seconds, "answers": grade.answers,
+                "tokens": getattr(ask, "tokens", None)})
 
 
 def serve(client: Client, root: str, slots: int, *, once: bool = False, untrusted: bool = False) -> None:

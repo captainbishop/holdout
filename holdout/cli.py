@@ -42,6 +42,10 @@ def show(run: dict) -> None:
     if got:
         low, high = stats.interval(list(got.values()))
         print(f"\n{pct(sum(got.values()) / len(got))} average pass rate over {len(got)} tasks (95% interval {pct(low)} to {pct(high)})")
+    if counted := [job for job in run["jobs"] if job.get("tokens_out") is not None]:
+        sent, written = (sum(job[side] for job in counted) for side in ("tokens_in", "tokens_out"))
+        some = "" if len(counted) == len(run["jobs"]) else f", counted for {len(counted)} of {len(run['jobs'])} attempts"
+        print(f"{sent:,} tokens in, {written:,} out{some}")
     if issues:
         print("Incomplete: " + ", ".join(issues))
 

@@ -167,6 +167,7 @@ def test_a_model_is_asked_and_its_answers_are_graded(server):
             proc.kill()
     assert status == 0, out
     assert re.search(r"merge-slots +1/1\n", out) and out.count("0/1  failed") == 5
+    assert "24 tokens in, 30 out\n" in out
     assert [request["max_tokens"] for request in requests] == [9000] * 6
 
 

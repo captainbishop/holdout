@@ -70,18 +70,25 @@ def test_later_steps_continue_the_conversation(model):
     assert answer(STEPS.steps[1], {}) == {"totals.py": "step = 2\n"}
     assert [message["role"] for message in model.requests[1]["messages"]] == ["user", "assistant", "user"]
     assert "step = 1" in model.requests[1]["messages"][1]["content"]
+    assert answer.tokens == [8, 10]
 
 
 def test_a_server_that_does_not_stream_still_works(model):
-    whole = json.dumps({"choices": [{"message": {"content": "print(5)"}, "finish_reason": "stop"}]})
-    model.replies[:] = [(200, {"Content-Type": "application/json"}, whole)]
-    assert ask(TASK)(TASK.steps[0], {}) == {"solution.py": "print(5)"}
+    whole = {"choices": [{"message": {"content": "print(5)"}, "finish_reason": "stop"}]}
+    used = {"usage": {"prompt_tokens": 7, "completion_tokens": 2}}
+    model.replies[:] = [(200, {"Content-Type": "application/json"}, json.dumps(reply)) for reply in (whole, whole | used)]
+    answer = ask(TASK)
+    for tokens in (None, [7, 2]):
+        assert answer(TASK.steps[0], {}) == {"solution.py": "print(5)"}
+        assert answer.tokens == tokens
 
 
 def test_a_reply_cut_off_at_the_limit_scores_zero_and_says_why(model):
     model.replies[:] = [(200, {}, stream("```python\nprint(6)", ended="length"))]
-    grade = attempt(TASK, ask(TASK))
+    answer = ask(TASK)
+    grade = attempt(TASK, answer)
     assert (grade.reward, grade.reason) == (0, "reply cut off at the token limit")
+    assert answer.tokens == [4, 5]
 
 
 def test_an_api_with_its_own_name_for_the_limit_is_asked_again(model):
