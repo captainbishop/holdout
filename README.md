@@ -106,7 +106,7 @@ The default API is Fireworks. To use another, set `HOLDOUT_MODEL_URL` on the wor
 
 To try it without an API key, fork this repository and start the `gate` workflow from the Actions tab. It runs two open models, Qwen3 8B and Qwen3.5 9B, on the free machine GitHub gives public repositories, and compares them on `suites/starter`.
 
-To compare two models on Fireworks the same way, save your API key in the repository's Actions secrets as `FIREWORKS_API_KEY` and start the `fireworks` workflow. It compares DeepSeek V4.1 Flash 1017 with the newer 1214, unless you name two others.
+To compare two models on Fireworks the same way, save your API key in the repository's Actions secrets as `FIREWORKS_API_KEY` and start the `fireworks` workflow. Pick a suite, and name the two models if you don't want DeepSeek V4.1 Flash 1017 and 1214. Each reply can use up to 32,768 tokens.
 
 To grade files you already have, put them in a folder, name each one after its task, such as `merge-slots.py`, and pass the folder with `--submissions`. A task with several files gets a subfolder instead, laid out like `/app`, and a task with steps has one of those for each step. Every folder you pass is one attempt.
 

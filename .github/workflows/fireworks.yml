@@ -2,6 +2,11 @@ name: fireworks
 on:
   workflow_dispatch:
     inputs:
+      suite:
+        description: The tasks to give them
+        type: choice
+        options: [starter, projects, lean]
+        default: starter
       baseline:
         description: The model you use now
         default: accounts/fireworks/models/deepseek-v4p1-flash-1017
@@ -18,6 +23,7 @@ jobs:
     timeout-minutes: 120
     env:
       HOLDOUT_RUNTIME: runsc
+      SUITE: ${{ inputs.suite }}
       BASELINE: ${{ inputs.baseline }}
       CANDIDATE: ${{ inputs.candidate }}
     defaults:
@@ -37,43 +43,40 @@ jobs:
           sudo runsc install
           sudo systemctl reload docker
       - run: pip install -e .
-      - run: holdout check suites/starter
+      - run: holdout check "suites/$SUITE"
       - name: Run both models
         env:
           HOLDOUT_MODEL_KEY: ${{ secrets.FIREWORKS_API_KEY }}
         run: |
-          ask() {
-            run=$(holdout run suites/starter --name "${2##*/}" --model "$2" --attempts 5 --detach | cut -d' ' -f2)
-            holdout logs "$run"
-            holdout save "$run" "runs/$1.json"
-          }
-
-          mkdir runs
           trap 'kill $(jobs -p)' EXIT
           holdout serve &
           until curl -fs -o /dev/null http://127.0.0.1:8700/runs; do sleep 0.2; done
-          holdout worker suites/starter --slots 4 &
-          ask baseline "$BASELINE"
-          ask candidate "$CANDIDATE"
+          holdout worker "suites/$SUITE" --slots 4 &
+          for model in "$BASELINE" "$CANDIDATE"; do
+            name=${model##*/}
+            run=$(holdout run "suites/$SUITE" --name "$name" --model "$model" --attempts 5 --max-tokens 32768 --detach | cut -d' ' -f2)
+            holdout logs "$run"
+            mkdir -p "runs/$name"
+            holdout save "$run" "runs/$name/$SUITE.json"
+          done
       - name: Compare them
         run: |
           {
             echo '```'
-            echo "$BASELINE"
-            holdout show runs/baseline.json
-            echo
-            echo "$CANDIDATE"
-            holdout show runs/candidate.json
-            echo
+            for model in "$BASELINE" "$CANDIDATE"; do
+              echo "$model"
+              holdout show "runs/${model##*/}"
+              echo
+            done
             # Exit code 1 means HOLD, which is a valid result. Anything else is an error.
-            holdout gate runs/baseline.json runs/candidate.json || [ $? -eq 1 ]
+            holdout gate "runs/${BASELINE##*/}" "runs/${CANDIDATE##*/}" || [ $? -eq 1 ]
             echo '```'
           } | tee "$GITHUB_STEP_SUMMARY"
       - name: Show every answer
-        run: cat runs/*.json
+        run: cat runs/*/*.json
       - uses: actions/attest@v4
         with:
-          subject-path: runs/*.json
+          subject-path: runs/*/*.json
       - uses: actions/upload-artifact@v7
         with:
           name: runs
