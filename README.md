@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/banner.svg" alt="Holdout. Run the code a model wrote and verify every claim in real time. A new model scores 97% against 83% and is still held, because it failed a task the old one always passed" width="100%">
+  <img src="docs/banner.svg" alt="Holdout. Run the code a model wrote and verify every claim in real time. Over five attempts at six tasks, Qwen3.5 9B averages 63% against 17% for Qwen3 8B, and the gate says it can ship" width="100%">
 </p>
 
 <p align="center">
@@ -14,6 +14,7 @@
 </p>
 
 <p align="center">
+  <a href="#a-real-run">A real run</a> ·
   <a href="#try-it">Try it</a> ·
   <a href="#commands">Commands</a> ·
   <a href="#suites">Suites</a> ·
@@ -36,6 +37,32 @@ The sandbox is tested against programs that attack it. They try to kill the grad
 Some tasks ask for a proof. A Lean file can compile without an error and prove nothing, so Holdout takes the proof out as plain text, hands it to Lean's kernel in a separate process, and checks that it proves the right theorem. [How a proof is checked](#checking-proofs)
 
 Tasks use [Harbor](https://www.harborframework.com/docs/tasks)'s folder format. An answer can be one file or several, in one step or many, with services beside it if the task needs them. [How to write one](#writing-a-task)
+
+## A real run
+
+The numbers in the banner come from [this run](https://github.com/captainbishop/holdout/actions/runs/51807026234). It gave Qwen3 8B and Qwen3.5 9B five attempts at each task in `suites/starter`. Both were 4-bit versions with thinking turned off, running in llama.cpp on the free machine GitHub gives public repositories, which has four CPUs and no GPU. It took 67 minutes.
+
+| Task | Qwen3 8B | Qwen3.5 9B |
+| --- | --- | --- |
+| `base58-check` | 0/5 | 3/5 |
+| `merge-slots` | 5/5 | 5/5 |
+| `retry-after` | 0/5 | 0/5 |
+| `rollback-order` | 0/5 | 1/5 |
+| `sol-amounts` | 0/5 | 5/5 |
+| `window-limit` | 0/5 | 5/5 |
+| Average | 17% | 63% |
+
+The gate lets the new model through because it still passes `merge-slots`, the one task the old model always passed. A single failure there would have blocked it. Neither model solved `retry-after`: the task gives the current time on its first line, and nine of the ten answers read the computer's clock instead.
+
+`results/` holds both runs with every answer in them, so you can check the table yourself:
+
+```bash
+holdout gate results/qwen3-8b.json results/qwen3.5-9b.json    # compare the two runs
+holdout verify suites/starter results/qwen3.5-9b.json         # grade the answers again
+gh attestation verify results/qwen3.5-9b.json --repo captainbishop/holdout
+```
+
+The last command checks GitHub's signature, which shows that the file came out of a workflow in this repository and hasn't been edited since. The tests check both signatures and grade all 60 answers again on every push.
 
 ## Try it
 

@@ -1,0 +1,465 @@
+{
+ "id": "463575c6247bed20",
+ "name": "qwen3.5-9b",
+ "suite": "da1ab169371e271f3db51e0968f756769465d02418074f05da873103a11d8942",
+ "solver": {
+  "kind": "model",
+  "model": "qwen3.5-9b",
+  "max_tokens": 4096,
+  "temperature": 0.7
+ },
+ "attempts": 5,
+ "created": 1798213628.1616905,
+ "jobs": [
+  {
+   "task": "base58-check",
+   "attempt": 0,
+   "state": "done",
+   "tries": 1,
+   "reward": 0.0,
+   "reason": "failed",
+   "seconds": 0.9445599460000267,
+   "finished": 1798213927.9905329,
+   "answers": [
+    {
+     "solution.py": "import sys\n\nBITCOIN_ALPHABET = \"123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz\"\nALPHABET_LEN = len(BITCOIN_ALPHABET)\n\ndef decode_base58(s: str) -> bytes:\n    if not s:\n        return b\"\"\n    \n    # Count leading '1's\n    leading_ones = 0\n    while s[leading_ones] == '1':\n        leading_ones += 1\n    \n    # Remaining string to decode\n    s_remaining = s[leading_ones:]\n    \n    if not s_remaining:\n        # Only leading ones\n        return b'\\x00' * leading_ones\n    \n    # Decode the remaining part\n    num = 0\n    for char in s_remaining:\n        if char not in BITCOIN_ALPHABET:\n            raise ValueError(f\"Invalid character: {char}\")\n        digit = BITCOIN_ALPHABET.index(char)\n        num = num * ALPHABET_LEN + digit\n    \n    # Convert number to bytes (big-endian)\n    byte_len = (num.bit_length() + 7) // 8 if num > 0 else 0\n    result = num.to_bytes(byte_len, byteorder='big')\n    \n    # Prepend leading zero bytes\n    return b'\\x00' * leading_ones + result\n\ndef main():\n    for line in sys.stdin:\n        line = line.strip()\n        if not line:\n            continue\n        \n        try:\n            decoded = decode_base58(line)\n            if len(decoded) == 32:\n                print(\"valid\")\n            else:\n                print(\"invalid\")\n        except ValueError:\n            print(\"invalid\")\n\nif __name__ == \"__main__\":\n    main()\n"
+    }
+   ]
+  },
+  {
+   "task": "base58-check",
+   "attempt": 1,
+   "state": "done",
+   "tries": 1,
+   "reward": 0.0,
+   "reason": "failed",
+   "seconds": 0.5567106900000454,
+   "finished": 1798214284.3107371,
+   "answers": [
+    {
+     "solution.py": "import sys\n\ndef decode_base58(s: str) -> bytes:\n    \"\"\"\n    Decodes a base58 string into bytes.\n    Uses the Bitcoin alphabet.\n    Leading '1's represent leading zero bytes.\n    \"\"\"\n    if not s:\n        return b''\n\n    # Bitcoin Base58 Alphabet\n    alphabet = \"123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz\"\n    base_map = {char: i for i, char in enumerate(alphabet)}\n\n    # Count leading '1's\n    leading_zeros = 0\n    i = 0\n    while i < len(s) and s[i] == '1':\n        leading_zeros += 1\n        i += 1\n    \n    # Process the remaining part of the string\n    num = 0\n    for char in s[i:]:\n        if char not in base_map:\n            raise ValueError(f\"Invalid base58 character: {char}\")\n        num = num * 58 + base_map[char]\n    \n    # Convert number to bytes (big-endian)\n    # We need enough bytes to represent 'num'\n    if num == 0:\n        byte_data = b'\\x00'\n    else:\n        byte_data = num.to_bytes((num.bit_length() + 7) // 8, byteorder='big')\n    \n    # Prepend the leading zero bytes\n    result = bytes([0] * leading_zeros) + byte_data\n    return result\n\ndef main():\n    for line in sys.stdin:\n        s = line.strip()\n        if not s:\n            # Empty line is invalid as it doesn't decode to 32 bytes (decodes to 0 bytes)\n            print(\"invalid\")\n            continue\n        \n        try:\n            decoded = decode_base58(s)\n            if len(decoded) == 32:\n                print(\"valid\")\n            else:\n                print(\"invalid\")\n        except ValueError:\n            print(\"invalid\")\n\nif __name__ == \"__main__\":\n    main()\n"
+    }
+   ]
+  },
+  {
+   "task": "base58-check",
+   "attempt": 2,
+   "state": "done",
+   "tries": 1,
+   "reward": 1.0,
+   "reason": "passed",
+   "seconds": 0.6140589980000186,
+   "finished": 1798214811.545147,
+   "answers": [
+    {
+     "solution.py": "import sys\n\n# Bitcoin Base58 Alphabet\nBASE58_ALPHABET = \"123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz\"\n\ndef base58_decode(s: str) -> bytes:\n    \"\"\"\n    Decodes a Base58 string to bytes.\n    - Every leading '1' represents a leading zero byte.\n    - The rest of the string is decoded normally.\n    \"\"\"\n    if not s:\n        return b''\n\n    # Count leading '1's\n    leading_ones = 0\n    temp_s = s\n    while temp_s.startswith('1'):\n        leading_ones += 1\n        temp_s = temp_s[1:]\n    \n    if not temp_s:\n        # Only leading ones, result is just zeros\n        return b'\\x00' * leading_ones\n\n    # Map characters to values\n    char_to_val = {c: i for i, c in enumerate(BASE58_ALPHABET)}\n    \n    # Decode the remaining part\n    num = 0\n    for char in temp_s:\n        if char not in char_to_val:\n            raise ValueError(f\"Invalid Base58 character: {char}\")\n        num = num * 58 + char_to_val[char]\n    \n    # Convert number to bytes (big-endian)\n    # We need enough bytes to hold the number\n    byte_len = (num.bit_length() + 7) // 8\n    if byte_len == 0:\n        byte_len = 1  # Handle case where num is 0 but we have non-empty temp_s\n    \n    result = num.to_bytes(byte_len, byteorder='big')\n    \n    # Prepend leading zeros for the leading '1's\n    final_result = b'\\x00' * leading_ones + result\n    \n    return final_result\n\ndef main():\n    for line in sys.stdin:\n        line = line.strip()\n        if not line:\n            continue\n        \n        try:\n            decoded_bytes = base58_decode(line)\n            if len(decoded_bytes) == 32:\n                print(\"valid\")\n            else:\n                print(\"invalid\")\n        except ValueError:\n            print(\"invalid\")\n\nif __name__ == \"__main__\":\n    main()\n"
+    }
+   ]
+  },
+  {
+   "task": "base58-check",
+   "attempt": 3,
+   "state": "done",
+   "tries": 1,
+   "reward": 1.0,
+   "reason": "passed",
+   "seconds": 0.601279298999998,
+   "finished": 1798215366.874407,
+   "answers": [
+    {
+     "solution.py": "import sys\n\ndef decode_base58(s: str) -> bytes:\n    \"\"\"\n    Decodes a Base58 string to bytes.\n    Uses the Bitcoin alphabet.\n    Leading '1's represent leading zero bytes.\n    \"\"\"\n    if not s:\n        return b\"\"\n\n    # Bitcoin Base58 alphabet\n    alphabet = \"123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz\"\n    base58_map = {c: i for i, c in enumerate(alphabet)}\n\n    # Count leading '1's\n    leading_ones = 0\n    i = 0\n    while i < len(s) and s[i] == '1':\n        leading_ones += 1\n        i += 1\n\n    # Decode the remaining part\n    num = 0\n    for char in s[i:]:\n        if char not in base58_map:\n            raise ValueError(f\"Invalid character '{char}' in Base58 string\")\n        num = num * 58 + base58_map[char]\n\n    # Convert number to bytes (big-endian)\n    # We need to handle the case where num is 0 (empty string after leading ones)\n    if num == 0:\n        decoded = b\"\"\n    else:\n        decoded = []\n        while num > 0:\n            decoded.append(num % 256)\n            num //= 256\n        decoded.reverse()\n        decoded = bytes(decoded)\n\n    # Prepend leading zero bytes\n    result = b'\\x00' * leading_ones + decoded\n    return result\n\ndef main():\n    for line in sys.stdin:\n        s = line.rstrip('\\n\\r')\n        try:\n            decoded = decode_base58(s)\n            if len(decoded) == 32:\n                print(\"valid\")\n            else:\n                print(\"invalid\")\n        except Exception:\n            print(\"invalid\")\n\nif __name__ == \"__main__\":\n    main()\n"
+    }
+   ]
+  },
+  {
+   "task": "base58-check",
+   "attempt": 4,
+   "state": "done",
+   "tries": 1,
+   "reward": 1.0,
+   "reason": "passed",
+   "seconds": 0.6045788279998305,
+   "finished": 1798215965.583501,
+   "answers": [
+    {
+     "solution.py": "import sys\n\ndef decode_base58(s: str) -> bytes:\n    # Bitcoin Base58 alphabet\n    alphabet = \"123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz\"\n    base = len(alphabet)\n    \n    if not s:\n        return b\"\"\n    \n    # Count leading '1's\n    leading_ones = 0\n    for char in s:\n        if char == '1':\n            leading_ones += 1\n        else:\n            break\n    \n    # Convert the remaining part to an integer\n    num_str = s[leading_ones:]\n    if not num_str:\n        # Only leading ones, result is just zeros\n        return b'\\x00' * leading_ones\n    \n    num = 0\n    for char in num_str:\n        num *= base\n        num += alphabet.index(char)\n    \n    # Convert integer to bytes (big-endian)\n    byte_length = (num.bit_length() + 7) // 8\n    result = num.to_bytes(byte_length, byteorder='big')\n    \n    # Prepend the zero bytes for leading ones\n    return b'\\x00' * leading_ones + result\n\ndef main():\n    for line in sys.stdin:\n        s = line.strip()\n        if not s:\n            # Empty line is invalid as it doesn't decode to exactly 32 bytes\n            print(\"invalid\")\n            continue\n        \n        try:\n            decoded = decode_base58(s)\n            if len(decoded) == 32:\n                print(\"valid\")\n            else:\n                print(\"invalid\")\n        except Exception:\n            print(\"invalid\")\n\nif __name__ == \"__main__\":\n    main()\n"
+    }
+   ]
+  },
+  {
+   "task": "merge-slots",
+   "attempt": 0,
+   "state": "done",
+   "tries": 1,
+   "reward": 1.0,
+   "reason": "passed",
+   "seconds": 0.6038724249999632,
+   "finished": 1798213899.071758,
+   "answers": [
+    {
+     "solution.py": "import sys\n\ndef main():\n    # Read all lines from standard input\n    lines = sys.stdin.read().splitlines()\n    \n    # Parse the input into a list of ranges\n    ranges = []\n    for line in lines:\n        if not line.strip():\n            continue\n        parts = line.split()\n        if len(parts) >= 2:\n            start = int(parts[0])\n            end = int(parts[1])\n            # Ensure start <= end just in case, though problem implies it\n            if start > end:\n                start, end = end, start\n            ranges.append((start, end))\n    \n    if not ranges:\n        # For empty input, print nothing\n        return\n\n    # Sort ranges by start time\n    ranges.sort(key=lambda x: x[0])\n\n    merged = []\n    for start, end in ranges:\n        if not merged:\n            # First range\n            merged.append([start, end])\n        else:\n            last_start, last_end = merged[-1]\n            # Check if current range overlaps or touches the last merged range\n            # Touching condition: last_end + 1 == start\n            # Overlap condition: start <= last_end\n            if start <= last_end + 1:\n                # Merge by extending the end of the last range if needed\n                merged[-1][1] = max(last_end, end)\n            else:\n                # No overlap and no touch, add as new range\n                merged.append([start, end])\n\n    # Print the merged ranges\n    for start, end in merged:\n        print(f\"{start} {end}\")\n\nif __name__ == \"__main__\":\n    main()\n"
+    }
+   ]
+  },
+  {
+   "task": "merge-slots",
+   "attempt": 1,
+   "state": "done",
+   "tries": 1,
+   "reward": 1.0,
+   "reason": "passed",
+   "seconds": 0.6478390769998441,
+   "finished": 1798214329.1919918,
+   "answers": [
+    {
+     "solution.py": "import sys\n\ndef merge_ranges(ranges):\n    if not ranges:\n        return []\n    \n    # Sort ranges by start time\n    ranges.sort()\n    \n    merged = [ranges[0]]\n    \n    for start, end in ranges[1:]:\n        last_start, last_end = merged[-1]\n        \n        # Check if the current range overlaps or touches the last merged range\n        if start <= last_end + 1:\n            # Merge them by extending the end of the last range\n            merged[-1] = (last_start, max(last_end, end))\n        else:\n            # No overlap/touch, add the current range as a new entry\n            merged.append((start, end))\n    \n    return merged\n\ndef main():\n    lines = sys.stdin.read().splitlines()\n    ranges = []\n    \n    for line in lines:\n        line = line.strip()\n        if not line:\n            continue\n        try:\n            parts = line.split()\n            if len(parts) != 2:\n                continue\n            start, end = int(parts[0]), int(parts[1])\n            if start <= end:\n                ranges.append((start, end))\n        except ValueError:\n            continue\n    \n    merged_ranges = merge_ranges(ranges)\n    \n    for start, end in merged_ranges:\n        print(f\"{start} {end}\")\n\nif __name__ == \"__main__\":\n    main()\n"
+    }
+   ]
+  },
+  {
+   "task": "merge-slots",
+   "attempt": 2,
+   "state": "done",
+   "tries": 1,
+   "reward": 1.0,
+   "reason": "passed",
+   "seconds": 0.6743959629998244,
+   "finished": 1798214826.4078364,
+   "answers": [
+    {
+     "solution.py": "import sys\n\ndef merge_ranges(lines):\n    # Parse input lines into a list of tuples\n    ranges = []\n    for line in lines:\n        line = line.strip()\n        if not line:\n            continue\n        parts = line.split()\n        if len(parts) != 2:\n            continue\n        start, end = map(int, parts)\n        ranges.append((start, end))\n\n    if not ranges:\n        return []\n\n    # Sort ranges based on start time\n    ranges.sort()\n\n    merged = []\n    current_start, current_end = ranges[0]\n\n    for start, end in ranges[1:]:\n        # Check if the current range overlaps or touches the next range\n        if start <= current_end + 1:\n            # Merge them by extending the current end if necessary\n            current_end = max(current_end, end)\n        else:\n            # No overlap or touch, push the current range and start a new one\n            merged.append((current_start, current_end))\n            current_start, current_end = start, end\n\n    # Don't forget to add the last range\n    merged.append((current_start, current_end))\n\n    return merged\n\ndef main():\n    # Read all lines from standard input\n    input_data = sys.stdin.read().splitlines()\n    \n    # Process and get merged ranges\n    result = merge_ranges(input_data)\n    \n    # Print the result\n    for start, end in result:\n        print(f\"{start} {end}\")\n\nif __name__ == \"__main__\":\n    main()\n"
+    }
+   ]
+  },
+  {
+   "task": "merge-slots",
+   "attempt": 3,
+   "state": "done",
+   "tries": 1,
+   "reward": 1.0,
+   "reason": "passed",
+   "seconds": 0.6462830189998385,
+   "finished": 1798215468.3842494,
+   "answers": [
+    {
+     "solution.py": "import sys\n\ndef main():\n    # Read all lines from standard input\n    lines = sys.stdin.read().splitlines()\n    \n    # Parse the input into a list of tuples\n    ranges = []\n    for line in lines:\n        if not line.strip():\n            continue\n        parts = list(map(int, line.split()))\n        if len(parts) == 2:\n            start, end = parts\n            # Ensure start <= end as per problem description, \n            # though input guarantees it, good practice to handle if needed.\n            if start > end:\n                start, end = end, start\n            ranges.append((start, end))\n    \n    if not ranges:\n        # For empty input, print nothing\n        return\n\n    # Sort ranges based on start time\n    ranges.sort(key=lambda x: x[0])\n\n    merged_ranges = []\n    \n    # Initialize with the first range\n    current_start, current_end = ranges[0]\n\n    for start, end in ranges[1:]:\n        # Check if the current range overlaps or touches the next range\n        # Touching condition: current_end + 1 >= start\n        if current_end + 1 >= start:\n            # Merge the ranges\n            current_end = max(current_end, end)\n        else:\n            # No overlap/touch, push the current range and start a new one\n            merged_ranges.append((current_start, current_end))\n            current_start, current_end = start, end\n    \n    # Append the last range\n    merged_ranges.append((current_start, current_end))\n\n    # Print the merged ranges\n    for start, end in merged_ranges:\n        print(f\"{start} {end}\")\n\nif __name__ == \"__main__\":\n    main()\n"
+    }
+   ]
+  },
+  {
+   "task": "merge-slots",
+   "attempt": 4,
+   "state": "done",
+   "tries": 1,
+   "reward": 1.0,
+   "reason": "passed",
+   "seconds": 0.6958075569996254,
+   "finished": 1798216104.2165296,
+   "answers": [
+    {
+     "solution.py": "import sys\n\ndef merge_ranges(input_lines):\n    # Read all lines from standard input\n    lines = input_lines.strip().split('\\n')\n    \n    # Filter out empty lines and parse ranges\n    ranges = []\n    for line in lines:\n        if not line.strip():\n            continue\n        try:\n            start, end = map(int, line.split())\n            if start <= end:\n                ranges.append((start, end))\n        except ValueError:\n            continue\n    \n    # If no valid ranges, print nothing\n    if not ranges:\n        return\n\n    # Sort ranges by start time\n    ranges.sort(key=lambda x: x[0])\n\n    merged = []\n    current_start, current_end = ranges[0]\n\n    for start, end in ranges[1:]:\n        # Check if ranges overlap or touch\n        # They touch if current_end + 1 == start\n        if start <= current_end + 1:\n            # Merge them\n            current_end = max(current_end, end)\n        else:\n            # No overlap/touch, push current range and start a new one\n            merged.append((current_start, current_end))\n            current_start, current_end = start, end\n\n    # Don't forget the last range\n    merged.append((current_start, current_end))\n\n    # Print the merged ranges\n    for start, end in merged:\n        print(f\"{start} {end}\")\n\nif __name__ == \"__main__\":\n    # Read all input from stdin\n    input_data = sys.stdin.read()\n    merge_ranges(input_data)\n"
+    }
+   ]
+  },
+  {
+   "task": "retry-after",
+   "attempt": 0,
+   "state": "done",
+   "tries": 1,
+   "reward": 0.0,
+   "reason": "failed",
+   "seconds": 0.6105495530000553,
+   "finished": 1798214089.6084092,
+   "answers": [
+    {
+     "solution.py": "import sys\nfrom datetime import datetime, timezone\n\ndef parse_retry_after(line: str) -> str:\n    line = line.strip()\n    if not line:\n        return \"invalid\"\n\n    # Try to parse as an integer (whole number of seconds)\n    try:\n        if line.isdigit() or (line[0] == '-' and line[1:].isdigit()):\n            seconds = int(line)\n            if seconds < 0:\n                return \"invalid\"\n            return str(seconds)\n        else:\n            return \"invalid\"\n    except ValueError:\n        pass\n\n    # Try to parse as an HTTP date (e.g., \"Wed, 21 Oct 2026 07:28:00 GMT\")\n    # Format: \"Wed, 21 Oct 2026 07:28:00 GMT\"\n    # We need to handle the comma after the day name.\n    date_str = line\n    # Remove leading/trailing whitespace\n    date_str = date_str.strip()\n    \n    # Check if it looks like an HTTP date\n    # Expected format: Day, DD Mon YYYY HH:MM:SS GMT\n    # We'll try to parse it. If it fails, it's invalid.\n    \n    # Common HTTP date formats include variations in spacing, but the standard is specific.\n    # We will attempt to parse the specific format provided in the example.\n    try:\n        # The input might have the comma, e.g., \"Wed, 21 Oct 2026 07:28:00 GMT\"\n        # We can try parsing directly with strptime using the exact format.\n        dt = datetime.strptime(date_str, \"%a, %d %b %Y %H:%M:%S GMT\")\n        dt = dt.replace(tzinfo=timezone.utc)\n        \n        now = datetime.now(timezone.utc)\n        diff = (dt - now).total_seconds()\n        \n        if diff < 0:\n            return \"0\"\n        else:\n            return str(int(diff))\n    except ValueError:\n        return \"invalid\"\n\ndef main():\n    # Read the first line as current time in Unix seconds\n    try:\n        current_time_line = sys.stdin.readline()\n        if not current_time_line:\n            return\n        current_time = int(current_time_line.strip())\n    except ValueError:\n        # If the first line is not a valid integer, we can't proceed meaningfully\n        # But per spec, first line is current time. If invalid, maybe just exit or treat as 0?\n        # Assuming valid input for the first line as per problem description.\n        return\n\n    # Process subsequent lines\n    for line in sys.stdin:\n        result = parse_retry_after(line)\n        print(result)\n\nif __name__ == \"__main__\":\n    main()\n"
+    }
+   ]
+  },
+  {
+   "task": "retry-after",
+   "attempt": 1,
+   "state": "done",
+   "tries": 1,
+   "reward": 0.0,
+   "reason": "failed",
+   "seconds": 1.1352474949999305,
+   "finished": 1798214458.889683,
+   "answers": [
+    {
+     "solution.py": "import sys\nfrom datetime import datetime, timezone\n\ndef parse_retry_after(line: str) -> int:\n    line = line.strip()\n    if not line:\n        return \"invalid\"\n    \n    # Try to parse as an integer (whole number of seconds)\n    try:\n        seconds = int(line)\n        if seconds < 0:\n            return \"invalid\"\n        return seconds\n    except ValueError:\n        pass\n\n    # Try to parse as an HTTP date\n    # Format: \"Wed, 21 Oct 2026 07:28:00 GMT\"\n    # We'll try common date formats used in HTTP headers\n    date_formats = [\n        \"%a, %d %b %Y %H:%M:%S %Z\",\n        \"%a, %d %b %Y %H:%M:%S GMT\",\n        \"%a %d %b %Y %H:%M:%S GMT\",\n    ]\n    \n    now = datetime.now(timezone.utc)\n    \n    for fmt in date_formats:\n        try:\n            parsed_date = datetime.strptime(line, fmt)\n            # Ensure the parsed date is timezone-aware\n            if parsed_date.tzinfo is None:\n                parsed_date = parsed_date.replace(tzinfo=timezone.utc)\n            \n            # Calculate difference in seconds\n            delta = parsed_date - now\n            total_seconds = int(delta.total_seconds())\n            \n            if total_seconds < 0:\n                return 0\n            \n            return total_seconds\n        except ValueError:\n            continue\n\n    return \"invalid\"\n\ndef main():\n    for line in sys.stdin:\n        result = parse_retry_after(line)\n        if isinstance(result, int):\n            print(result)\n        else:\n            print(\"invalid\")\n\nif __name__ == \"__main__\":\n    main()\n"
+    }
+   ]
+  },
+  {
+   "task": "retry-after",
+   "attempt": 2,
+   "state": "done",
+   "tries": 1,
+   "reward": 0.0,
+   "reason": "failed",
+   "seconds": 1.4182091610000498,
+   "finished": 1798215222.9961677,
+   "answers": [
+    {
+     "solution.py": "import sys\nfrom datetime import datetime, timezone\nfrom email.utils import parsedate_to_datetime\n\ndef parse_retry_after(line: str) -> int:\n    line = line.strip()\n    if not line:\n        return 0\n    \n    # Try to parse as date first (HTTP format)\n    # HTTP date format: \"Wed, 21 Oct 2026 07:28:00 GMT\"\n    try:\n        dt = parsedate_to_datetime(line)\n        # Ensure the datetime is aware (has timezone)\n        if dt.tzinfo is None:\n            dt = dt.replace(tzinfo=timezone.utc)\n        \n        now = datetime.now(timezone.utc)\n        diff = (dt - now).total_seconds()\n        \n        # If the date is in the past, wait 0 seconds\n        if diff <= 0:\n            return 0\n        \n        return int(diff)\n    except (ValueError, TypeError):\n        pass\n\n    # Try to parse as integer seconds\n    try:\n        seconds = int(line)\n        # Invalid if negative\n        if seconds < 0:\n            return 0\n        return seconds\n    except ValueError:\n        pass\n    \n    # If it's a number but not an integer (e.g., \"1.5\"), it's invalid per spec (must be whole number)\n    # However, the spec says \"either a whole number of seconds, or a date\". \n    # So non-integer numbers are invalid.\n    # The integer parsing above handles \"1.5\" raising ValueError.\n    # But what about \"-5\"? int(\"-5\") works, but we check < 0.\n    # What about empty line? Handled at start.\n    \n    return 0\n\ndef main():\n    # Read all lines from standard input\n    lines = sys.stdin.read().splitlines()\n    \n    for line in lines:\n        result = parse_retry_after(line)\n        if result == 0 and not line.strip():\n            # Explicitly for empty lines or lines resulting in 0 due to past date\n            # But wait, the spec says: \"Print 0 for a date in the past, and invalid for anything else\"\n            # Also \"invalid for ... an empty line\"\n            # So if the line is empty, we should print \"invalid\", not 0.\n            # My function returns 0 for empty string. Need to adjust logic.\n            pass\n        \n        # Re-evaluating the logic based on spec:\n        # \"Print 0 for a date in the past\" -> valid input, output 0\n        # \"Print ... invalid for anything else, including ... an empty line\" -> invalid input, output \"invalid\"\n        \n        # Let's refactor the return values to distinguish between \"0 seconds valid\" and \"invalid\"\n        pass\n\n# Refactoring the logic to match spec exactly\ndef parse_retry_after_correct(line: str):\n    line = line.strip()\n    \n    # Empty line is invalid\n    if not line:\n        return \"invalid\"\n    \n    # Try to parse as date\n    try:\n        dt = parsedate_to_datetime(line)\n        if dt.tzinfo is None:\n            dt = dt.replace(tzinfo=timezone.utc)\n        \n        now = datetime.now(timezone.utc)\n        diff = (dt - now).total_seconds()\n        \n        # Date in the past (diff <= 0) -> print 0\n        if diff <= 0:\n            return 0\n        \n        # Date in the future -> print whole seconds\n        return int(diff)\n    except (ValueError, TypeError):\n        pass\n\n    # Try to parse as integer\n    try:\n        val = int(line)\n        # Negative numbers are invalid\n        if val < 0:\n            return \"invalid\"\n        return val\n    except ValueError:\n        # Not a number, not a date -> invalid\n        return \"invalid\"\n\ndef main_correct():\n    lines = sys.stdin.read().splitlines()\n    for line in lines:\n        result = parse_retry_after_correct(line)\n        print(result)\n\nif __name__ == \"__main__\":\n    main_correct()\n"
+    }
+   ]
+  },
+  {
+   "task": "retry-after",
+   "attempt": 3,
+   "state": "done",
+   "tries": 1,
+   "reward": 0.0,
+   "reason": "failed",
+   "seconds": 1.2563362450000568,
+   "finished": 1798215620.1676195,
+   "answers": [
+    {
+     "solution.py": "import sys\nfrom datetime import datetime, timezone\n\ndef parse_retry_after(value: str) -> int:\n    \"\"\"\n    Parses an HTTP Retry-After header value.\n    Returns the number of whole seconds to wait (relative to current time).\n    Returns 0 if the date is in the past, 'invalid' for invalid inputs.\n    \"\"\"\n    value = value.strip()\n    \n    if not value:\n        return \"invalid\"\n    \n    # Try parsing as a date string (RFC 2822 / HTTP date format)\n    # Common format: \"Wed, 21 Oct 2026 07:28:00 GMT\"\n    # We'll try common date formats used in Retry-After headers.\n    date_formats = [\n        \"%a, %d %b %Y %H:%M:%S %Z\",\n        \"%a, %d %b %Y %H:%M:%S GMT\",\n        \"%a, %d %b %Y %H:%M:%S\",\n    ]\n    \n    target_time = None\n    \n    for fmt in date_formats:\n        try:\n            dt = datetime.strptime(value, fmt)\n            # If timezone info is missing, assume UTC\n            if dt.tzinfo is None:\n                dt = dt.replace(tzinfo=timezone.utc)\n            else:\n                dt = dt.astimezone(timezone.utc)\n            target_time = dt\n            break\n        except ValueError:\n            continue\n    \n    # If no date format matched, try parsing as an integer\n    if target_time is None:\n        try:\n            seconds = int(value)\n            if seconds < 0:\n                return \"invalid\"\n            return seconds\n        except ValueError:\n            return \"invalid\"\n    \n    # If we have a target time, calculate the difference\n    now = datetime.now(timezone.utc)\n    delta = target_time - now\n    \n    # Return whole seconds\n    return int(delta.total_seconds())\n\ndef main():\n    # Read current time from the first line\n    try:\n        current_time_str = sys.stdin.readline()\n        if not current_time_str:\n            return\n        current_time = int(current_time_str.strip())\n    except (ValueError, IndexError):\n        return\n\n    # Process subsequent lines\n    for line in sys.stdin:\n        line = line.strip()\n        if not line:\n            # Empty line might occur, treat as invalid or skip? \n            # Problem says \"including ... an empty line\" -> invalid\n            print(\"invalid\")\n            continue\n            \n        result = parse_retry_after(line)\n        print(result)\n\nif __name__ == \"__main__\":\n    main()\n"
+    }
+   ]
+  },
+  {
+   "task": "retry-after",
+   "attempt": 4,
+   "state": "done",
+   "tries": 1,
+   "reward": 0.0,
+   "reason": "failed",
+   "seconds": 1.1870688579997477,
+   "finished": 1798216138.7033615,
+   "answers": [
+    {
+     "solution.py": "import sys\nfrom datetime import datetime, timezone\nfrom email.utils import parsedate_to_datetime\n\ndef parse_retry_after(line: str) -> int | str:\n    line = line.strip()\n    if not line:\n        return \"invalid\"\n    \n    try:\n        # Try to parse as an integer (seconds)\n        if line.isdigit():\n            seconds = int(line)\n            if seconds < 0:\n                return \"invalid\"\n            return seconds\n        elif line.startswith('-'):\n            return \"invalid\"\n        \n        # Try to parse as a date\n        # Note: parsedate_to_datetime handles RFC 2822 date formats used in Retry-After\n        dt = parsedate_to_datetime(line)\n        \n        # Ensure the datetime is timezone-aware\n        if dt.tzinfo is None:\n            # If no timezone info, assume UTC (common for HTTP dates without TZ)\n            dt = dt.replace(tzinfo=timezone.utc)\n        \n        # Get current time in UTC\n        now = datetime.now(timezone.utc)\n        \n        # Calculate difference in seconds\n        diff = (dt - now).total_seconds()\n        \n        # If the date is in the past, wait 0 seconds\n        if diff <= 0:\n            return 0\n        \n        # Return whole seconds\n        return int(diff)\n    \n    except (ValueError, TypeError):\n        return \"invalid\"\n\ndef main():\n    # Read all lines from standard input\n    lines = sys.stdin.read().splitlines()\n    \n    for line in lines:\n        result = parse_retry_after(line)\n        print(result)\n\nif __name__ == \"__main__\":\n    main()\n"
+    }
+   ]
+  },
+  {
+   "task": "rollback-order",
+   "attempt": 0,
+   "state": "done",
+   "tries": 1,
+   "reward": 0.0,
+   "reason": "failed",
+   "seconds": 0.9812479479999183,
+   "finished": 1798213953.647078,
+   "answers": [
+    {
+     "solution.py": "import sys\nfrom collections import defaultdict, deque\n\ndef solve():\n    lines = sys.stdin.read().splitlines()\n    graph = defaultdict(set)\n    in_degree = defaultdict(int)\n    nodes = set()\n\n    for line in lines:\n        if not line.strip():\n            continue\n        parts = line.split()\n        if len(parts) != 2:\n            continue\n        service, dependency = parts\n        # service calls dependency -> dependency must come before service\n        # Edge: dependency -> service\n        graph[dependency].add(service)\n        nodes.add(service)\n        nodes.add(dependency)\n        in_degree[service] += 1\n        # Ensure dependency has an entry in in_degree even if it has no incoming edges in this graph\n        if service not in in_degree:\n            in_degree[service] = 0\n        if dependency not in in_degree:\n            in_degree[dependency] = 0\n\n    # Kahn's algorithm with alphabetical ordering\n    # Start with all nodes that have 0 in-degree\n    queue = []\n    for node in nodes:\n        if in_degree[node] == 0:\n            queue.append(node)\n    \n    # Sort to ensure alphabetical order initially\n    queue.sort()\n    \n    result = []\n    \n    while queue:\n        # Pop the first element (alphabetically smallest due to sort)\n        current = queue.pop(0)\n        result.append(current)\n        \n        # Get neighbors\n        neighbors = graph.get(current, [])\n        \n        for neighbor in neighbors:\n            in_degree[neighbor] -= 1\n            if in_degree[neighbor] == 0:\n                queue.append(neighbor)\n        \n        # Re-sort the queue to maintain alphabetical order for next iteration\n        queue.sort()\n\n    if len(result) != len(nodes):\n        print(\"cycle\")\n    else:\n        for node in result:\n            print(node)\n\nif __name__ == \"__main__\":\n    solve()\n"
+    }
+   ]
+  },
+  {
+   "task": "rollback-order",
+   "attempt": 1,
+   "state": "done",
+   "tries": 1,
+   "reward": 0.0,
+   "reason": "failed",
+   "seconds": 0.9136027780000404,
+   "finished": 1798214773.1806257,
+   "answers": [
+    {
+     "solution.py": "import sys\nfrom collections import defaultdict, deque\n\ndef solve():\n    lines = sys.stdin.read().splitlines()\n    graph = defaultdict(set)  # dependency -> set of services that depend on it (reverse graph for topological sort)\n    in_degree = defaultdict(int)\n    all_services = set()\n\n    for line in lines:\n        if not line.strip():\n            continue\n        parts = line.split()\n        if len(parts) != 2:\n            continue\n        service, dependency = parts\n        all_services.add(service)\n        all_services.add(dependency)\n        # service depends on dependency\n        # In topological sort, we want to process dependencies first.\n        # So edge is dependency -> service\n        graph[dependency].add(service)\n        in_degree[service] += 1\n        # Ensure the dependency node exists in in_degree even if it has no incoming edges in this specific logic view\n        # Actually, we need to track in-degree for every node that is a 'service' (the one being called)\n        # But 'dependency' might not have an in-degree entry if it's not a 'service' in another line, \n        # but it is a node in the graph. Let's ensure all nodes are initialized.\n        if service not in in_degree:\n            in_degree[service] = 0\n        # The dependency node itself doesn't get an in_degree increment from this line, \n        # but it should be in the set of all nodes.\n        if dependency not in in_degree:\n            in_degree[dependency] = 0\n\n    # Topological Sort using Kahn's Algorithm\n    # We need to start with nodes that have 0 in-degree.\n    # However, the input defines \"service depends on dependency\".\n    # So dependency must come BEFORE service.\n    # Our graph edges are dependency -> service.\n    # in_degree counts how many dependencies a service has.\n    \n    # Re-initialize in_degree properly for all nodes to be safe\n    # and ensure we only consider nodes that are part of the dependency chain.\n    \n    # Reset and rebuild\n    graph = defaultdict(set)\n    in_degree = {node: 0 for node in all_services}\n    \n    for line in lines:\n        if not line.strip():\n            continue\n        parts = line.split()\n        if len(parts) != 2:\n            continue\n        service, dependency = parts\n        # Edge: dependency -> service\n        graph[dependency].add(service)\n        in_degree[service] += 1\n\n    queue = []\n    for node in all_services:\n        if in_degree[node] == 0:\n            queue.append(node)\n    \n    # Sort queue alphabetically to satisfy the requirement\n    queue.sort()\n    \n    result = []\n    \n    while queue:\n        # Pop the first element (alphabetically first)\n        current = queue.pop(0)\n        result.append(current)\n        \n        # Get neighbors (services that depend on current)\n        neighbors = list(graph[current])\n        neighbors.sort()\n        \n        for neighbor in neighbors:\n            in_degree[neighbor] -= 1\n            if in_degree[neighbor] == 0:\n                queue.append(neighbor)\n        \n        # Re-sort the queue to maintain alphabetical order for the next pick\n        queue.sort()\n    \n    if len(result) != len(all_services):\n        print(\"cycle\")\n    else:\n        for s in result:\n            print(s)\n\nif __name__ == \"__main__\":\n    solve()\n"
+    }
+   ]
+  },
+  {
+   "task": "rollback-order",
+   "attempt": 2,
+   "state": "done",
+   "tries": 1,
+   "reward": 1.0,
+   "reason": "passed",
+   "seconds": 0.7574574230002327,
+   "finished": 1798215849.4094114,
+   "answers": [
+    {
+     "solution.py": "import sys\n\ndef main():\n    # Read all lines from standard input\n    lines = sys.stdin.read().splitlines()\n    \n    # Dictionary to store dependencies: service -> set of services it depends on\n    # Also keep track of all services seen\n    graph = {}\n    all_services = set()\n    \n    for line in lines:\n        if not line.strip():\n            continue\n        parts = line.strip().split()\n        if len(parts) < 2:\n            continue\n        service, dependency = parts[0], parts[1]\n        \n        all_services.add(service)\n        all_services.add(dependency)\n        \n        if service not in graph:\n            graph[service] = set()\n        graph[service].add(dependency)\n    \n    # If no services, print empty (though problem implies at least one line usually)\n    if not all_services:\n        return\n\n    # Kahn's Algorithm for Topological Sort\n    # Calculate in-degree for each service\n    in_degree = {svc: 0 for svc in all_services}\n    \n    for service, deps in graph.items():\n        for dep in deps:\n            # service depends on dep, so dep must come before service\n            # This means there is an edge from dep -> service in the dependency graph for ordering\n            # But our graph is service -> deps. \n            # Let's re-evaluate: \n            # Input: \"service dependency\" means service calls dependency.\n            # Rollback order: service must go back BEFORE anything it depends on.\n            # Wait, re-reading: \"During a rollback a service must go back before anything it depends on.\"\n            # This phrasing is tricky. Usually, if A depends on B, B must be rolled back FIRST (B is lower level).\n            # But the text says: \"service must go back before anything it depends on\".\n            # Example: A depends on B. \"A must go back before B\". So A -> B in rollback order?\n            # That implies if A calls B, A is rolled back before B.\n            # Let's check standard rollback logic vs the specific instruction.\n            # Standard: Rollback dependencies first (B then A).\n            # Instruction: \"service must go back before anything it depends on\".\n            # If A depends on B, A goes back before B.\n            # So the order is A, then B.\n            # This means we are ordering such that if A -> B (A calls B), A comes before B in output.\n            # This is effectively a topological sort where edges are A -> B based on input \"A B\".\n            # However, usually \"before\" in topological sort means \"comes earlier in the sequence\".\n            # So if A must come before B, and A depends on B...\n            # Let's assume the instruction defines the direct precedence: A comes before B.\n            # So we have a directed edge A -> B in the ordering graph.\n            \n            pass\n            \n    # Let's reconstruct the graph for Topological Sort based on the rule:\n    # Rule: If \"service dependency\" is given, 'service' must appear BEFORE 'dependency' in the output.\n    # So we have a directed edge: service -> dependency.\n    # We need to find a linear ordering respecting these edges.\n    \n    # Re-calculate in-degrees based on edges: service -> dependency\n    # in_degree[dependency] increments because 'dependency' has an incoming edge from 'service'\n    \n    in_degree = {svc: 0 for svc in all_services}\n    \n    # Build adjacency list for the order: u -> v means u comes before v\n    # We need to detect cycles.\n    adj = {svc: [] for svc in all_services}\n    \n    for service, deps in graph.items():\n        for dep in deps:\n            # Edge: service -> dep (service comes before dep)\n            # Check for duplicate edges to avoid counting same dependency multiple times for in-degree\n            if dep not in adj[service]:\n                adj[service].append(dep)\n                in_degree[dep] += 1\n    \n    # Queue for services with in-degree 0 (no prerequisites to come before them)\n    # We need to pick alphabetically first when multiple are available.\n    queue = sorted([svc for svc in all_services if in_degree[svc] == 0])\n    \n    result = []\n    \n    while queue:\n        # Pop the first (alphabetically smallest)\n        current = queue.pop(0)\n        result.append(current)\n        \n        # For each neighbor (service that depends on current, i.e., current must come before neighbor)\n        # Wait, adj[current] contains services that 'current' depends on?\n        # No, in my construction: adj[service] contains 'dep'.\n        # So edge is service -> dep.\n        # When we process 'service', we reduce the in-degree of 'dep'.\n        # But wait, if service -> dep means service comes before dep.\n        # Then 'dep' has a prerequisite 'service'.\n        # So 'dep' cannot be processed until 'service' is done.\n        # This matches: in_degree[dep] counts how many 'services' point to it.\n        \n        for neighbor in adj[current]:\n            in_degree[neighbor] -= 1\n            if in_degree[neighbor] == 0:\n                # Insert maintaining sorted order? Or just add and sort later?\n                # Since we pop from front, we need to keep it sorted or re-sort.\n                # Efficient way: use a heap or just re-sort since N is small usually.\n                # Given constraints aren't specified, let's re-sort the queue or use bisect.\n                # Simplest: append and then sort, or use heapq.\n                # Let's use a list and sort at each step or use heapq.\n                # Since we need \"alphabetical order whenever several could come next\",\n                # using a min-heap is optimal.\n                pass\n    \n    # Let's refactor to use heapq for O(log N) pops\n    import heapq\n    \n    in_degree = {svc: 0 for svc in all_services}\n    adj = {svc: [] for svc in all_services}\n    \n    for service, deps in graph.items():\n        for dep in deps:\n            if dep not in adj[service]:\n                adj[service].append(dep)\n                in_degree[dep] += 1\n    \n    # Initialize heap with 0 in-degree nodes\n    heap = [svc for svc in all_services if in_degree[svc] == 0]\n    heapq.heapify(heap)\n    \n    result = []\n    \n    while heap:\n        current = heapq.heappop(heap)\n        result.append(current)\n        \n        for neighbor in adj[current]:\n            in_degree[neighbor] -= 1\n            if in_degree[neighbor] == 0:\n                heapq.heappush(heap, neighbor)\n    \n    # Check if all services were included\n    if len(result) != len(all_services):\n        print(\"cycle\")\n    else:\n        for svc in result:\n            print(svc)\n\nif __name__ == \"__main__\":\n    main()\n"
+    }
+   ]
+  },
+  {
+   "task": "rollback-order",
+   "attempt": 3,
+   "state": "done",
+   "tries": 1,
+   "reward": 0.0,
+   "reason": "failed",
+   "seconds": 0.9172703600002023,
+   "finished": 1798215682.0492146,
+   "answers": [
+    {
+     "solution.py": "import sys\nfrom collections import defaultdict\n\ndef solve():\n    lines = sys.stdin.read().splitlines()\n    graph = defaultdict(list)\n    in_degree = defaultdict(int)\n    nodes = set()\n\n    for line in lines:\n        if not line.strip():\n            continue\n        parts = line.strip().split()\n        if len(parts) != 2:\n            continue\n        service, dependency = parts\n        nodes.add(service)\n        nodes.add(dependency)\n        # service calls dependency, so dependency must come before service\n        # Edge: dependency -> service\n        graph[dependency].append(service)\n        in_degree[service] += 1\n        # Ensure dependency has an entry in in_degree even if it's not a service itself (leaf in dependency tree)\n        if dependency not in in_degree:\n            in_degree[dependency] = 0\n\n    # Kahn's algorithm with alphabetical ordering\n    # Start with nodes that have in_degree 0\n    queue = sorted([node for node in nodes if in_degree[node] == 0])\n    result = []\n    \n    while queue:\n        # Always pick the first in alphabetical order\n        current = queue.pop(0)\n        result.append(current)\n        \n        # Reduce in-degree for neighbors\n        neighbors = graph[current]\n        # Sort neighbors to ensure deterministic processing order for the next batch\n        neighbors.sort()\n        \n        for neighbor in neighbors:\n            in_degree[neighbor] -= 1\n            if in_degree[neighbor] == 0:\n                # Insert maintaining sorted order\n                # Since we process one by one, we can just append and re-sort or use bisect\n                # Given constraints, simple append + re-sort of queue is fine\n                queue.append(neighbor)\n        \n        # Re-sort queue to maintain alphabetical order for the next iteration\n        queue.sort()\n\n    if len(result) != len(nodes):\n        print(\"cycle\")\n    else:\n        for node in result:\n            print(node)\n\nif __name__ == \"__main__\":\n    solve()\n"
+    }
+   ]
+  },
+  {
+   "task": "rollback-order",
+   "attempt": 4,
+   "state": "done",
+   "tries": 1,
+   "reward": 0.0,
+   "reason": "failed",
+   "seconds": 0.7503218289998586,
+   "finished": 1798216286.863705,
+   "answers": [
+    {
+     "solution.py": "import sys\nfrom collections import deque\n\ndef solve():\n    # Read all lines from standard input\n    lines = sys.stdin.read().splitlines()\n    \n    # Build the graph and in-degree count\n    # Graph: dependency -> [services that depend on it]\n    # We need reverse edges because we are doing a rollback (topological sort)\n    # Input: \"service dependency\" means service calls dependency.\n    # In a rollback, we must finish 'dependency' before 'service'.\n    # So in the dependency graph for topological sort: dependency -> service\n    graph = {}\n    in_degree = {}\n    \n    services = set()\n    dependencies = set()\n    \n    for line in lines:\n        line = line.strip()\n        if not line:\n            continue\n        parts = line.split()\n        if len(parts) != 2:\n            continue\n        service, dependency = parts\n        \n        services.add(service)\n        dependencies.add(dependency)\n        \n        if dependency not in graph:\n            graph[dependency] = []\n        graph[dependency].append(service)\n        \n        if service not in in_degree:\n            in_degree[service] = 0\n        if dependency not in in_degree:\n            in_degree[dependency] = 0\n            \n        # Increment in-degree for the service (it depends on the dependency)\n        in_degree[service] = in_degree.get(service, 0) + 1\n\n    # Initialize the queue with nodes having in-degree 0\n    # Sort alphabetically as required\n    queue = deque()\n    for node in in_degree:\n        if in_degree[node] == 0:\n            queue.append(node)\n    queue = deque(sorted(queue))\n    \n    result = []\n    \n    while queue:\n        # Always pick the first one alphabetically (queue is sorted and we pop from left)\n        current = queue.popleft()\n        result.append(current)\n        \n        # If this node has outgoing edges in our graph (it is a dependency for others)\n        if current in graph:\n            for neighbor in graph[current]:\n                in_degree[neighbor] -= 1\n                if in_degree[neighbor] == 0:\n                    queue.append(neighbor)\n    \n    # Check if all services are processed\n    if len(result) != len(services):\n        print(\"cycle\")\n    else:\n        for service in result:\n            print(service)\n\nif __name__ == \"__main__\":\n    solve()\n"
+    }
+   ]
+  },
+  {
+   "task": "sol-amounts",
+   "attempt": 0,
+   "state": "done",
+   "tries": 1,
+   "reward": 1.0,
+   "reason": "passed",
+   "seconds": 0.6527362040001208,
+   "finished": 1798214162.8681736,
+   "answers": [
+    {
+     "solution.py": "import sys\n\ndef main():\n    total_lamports = 0\n    \n    for line in sys.stdin:\n        line = line.strip()\n        if not line:\n            continue\n        \n        # Split into sign, integer part, and fractional part\n        # Handle potential leading '+' or '-'\n        if line[0] == '-':\n            sign = -1\n            rest = line[1:]\n        elif line[0] == '+':\n            sign = 1\n            rest = line[1:]\n        else:\n            sign = 1\n            rest = line\n        \n        # Find the decimal point\n        if '.' not in rest:\n            # No decimal point, treat as whole lamports (unlikely given problem description but safe)\n            integer_part = rest\n            fractional_part = \"\"\n        else:\n            integer_part, fractional_part = rest.split('.', 1)\n        \n        # Pad fractional part to 9 digits\n        fractional_part = fractional_part.ljust(9, '0')[:9]\n        \n        # Convert parts to integers\n        int_val = int(integer_part) if integer_part else 0\n        frac_val = int(fractional_part) if fractional_part else 0\n        \n        # Calculate total lamports for this line\n        # Value = sign * (int_val * 10^9 + frac_val)\n        line_lamports = sign * (int_val * 1000000000 + frac_val)\n        \n        total_lamports += line_lamports\n    \n    print(total_lamports)\n\nif __name__ == \"__main__\":\n    main()\n"
+    }
+   ]
+  },
+  {
+   "task": "sol-amounts",
+   "attempt": 1,
+   "state": "done",
+   "tries": 1,
+   "reward": 1.0,
+   "reason": "passed",
+   "seconds": 0.6747500199999195,
+   "finished": 1798214589.7775877,
+   "answers": [
+    {
+     "solution.py": "import sys\n\ndef main():\n    total_lamports = 0\n    for line in sys.stdin:\n        line = line.strip()\n        if not line:\n            continue\n        \n        # Split into sign and number\n        if line[0] == '-':\n            is_negative = True\n            num_str = line[1:]\n        else:\n            is_negative = False\n            num_str = line\n        \n        # Split integer and decimal parts\n        if '.' in num_str:\n            int_part, dec_part = num_str.split('.')\n        else:\n            int_part = num_str\n            dec_part = \"\"\n        \n        # Pad decimal part to exactly 9 digits (SOL has 9 decimal places)\n        # If shorter, pad with zeros; if longer, it violates constraints but we handle gracefully\n        while len(dec_part) < 9:\n            dec_part += \"0\"\n        dec_part = dec_part[:9]  # Take first 9 if somehow more\n        \n        # Combine integer part and scaled decimal part into a single large integer string\n        # Value = int_part * 10^9 + dec_part\n        # We construct this manually to avoid float issues\n        if int_part == '' or int_part == '-':\n            int_part = '0'\n        \n        # Calculate the full lamport amount as a string\n        # Total lamports = (int_part * 10^9) + dec_part\n        # We can compute this by shifting the decimal part 9 places to the left\n        \n        # Create the full number string: int_part + dec_part\n        full_str = int_part + dec_part\n        \n        # Convert to integer\n        val = int(full_str)\n        \n        if is_negative:\n            total_lamports -= val\n        else:\n            total_lamports += val\n\n    print(total_lamports)\n\nif __name__ == \"__main__\":\n    main()\n"
+    }
+   ]
+  },
+  {
+   "task": "sol-amounts",
+   "attempt": 2,
+   "state": "done",
+   "tries": 1,
+   "reward": 1.0,
+   "reason": "passed",
+   "seconds": 0.7540394130001005,
+   "finished": 1798215203.8718047,
+   "answers": [
+    {
+     "solution.py": "import sys\n\ndef main():\n    total_lamports = 0\n    \n    for line in sys.stdin:\n        line = line.strip()\n        if not line:\n            continue\n        \n        # Split into sign and magnitude\n        sign = 1\n        if line[0] == '-':\n            sign = -1\n            magnitude_str = line[1:]\n        elif line[0] == '+':\n            magnitude_str = line[1:]\n        else:\n            magnitude_str = line\n        \n        # Split into integer and decimal parts\n        if '.' in magnitude_str:\n            int_part, dec_part = magnitude_str.split('.')\n        else:\n            int_part = magnitude_str\n            dec_part = \"\"\n        \n        # Pad or truncate decimal part to exactly 9 digits\n        # We need to handle the case where there are more than 9 digits (though problem says max 9)\n        # and less than 9 digits.\n        if len(dec_part) > 9:\n            # Although problem says max 9, handle gracefully by taking first 9\n            dec_part = dec_part[:9]\n        \n        # Convert integer part to int\n        int_val = int(int_part) if int_part else 0\n        \n        # Convert decimal part to integer by treating it as a number\n        # We want to multiply the decimal part by 10^9 to get the full lamports contribution\n        # from the decimal portion.\n        # Example: 0.5 -> 500000000 (5 * 10^8) if we consider 1 decimal place\n        # But we need to align to 9 places.\n        # If dec_part is \"5\", it represents 0.5, which is 500,000,000 lamports.\n        # If dec_part is \"50\", it represents 0.50, which is 500,000,000 lamports.\n        # So we pad with zeros on the right to make it 9 digits, then convert to int.\n        \n        dec_padded = dec_part.ljust(9, '0')\n        dec_val = int(dec_padded)\n        \n        # Total lamports for this line = (int_part * 10^9) + dec_val\n        line_lamports = (int_val * 1000000000) + dec_val\n        \n        total_lamports += sign * line_lamports\n    \n    print(total_lamports)\n\nif __name__ == \"__main__\":\n    main()\n"
+    }
+   ]
+  },
+  {
+   "task": "sol-amounts",
+   "attempt": 3,
+   "state": "done",
+   "tries": 1,
+   "reward": 1.0,
+   "reason": "passed",
+   "seconds": 0.6989958220001427,
+   "finished": 1798215898.334899,
+   "answers": [
+    {
+     "solution.py": "import sys\n\ndef main():\n    total_lamports = 0\n    \n    for line in sys.stdin:\n        line = line.strip()\n        if not line:\n            continue\n        \n        # Split into integer and decimal parts\n        if '.' in line:\n            sign, rest = (line[0], line[1:]) if line[0] in ['+', '-'] else ('', line)\n            int_part, dec_part = rest.split('.')\n            \n            # Handle empty integer or decimal parts (e.g., \".5\" or \"5.\")\n            if not int_part:\n                int_part = '0'\n            if not dec_part:\n                dec_part = '0'\n            \n            # Pad decimal part to 9 digits\n            dec_part = dec_part.ljust(9, '0')[:9]\n            \n            # Convert to lamports: int_part * 10^9 + int(dec_part)\n            # Handle negative numbers correctly\n            is_negative = sign == '-'\n            if is_negative:\n                int_val = -int(int_part)\n                dec_val = -int(dec_part)\n            else:\n                int_val = int(int_part)\n                dec_val = int(dec_part)\n            \n            # Calculate total lamports for this line\n            line_lamports = int_val * 1_000_000_000 + dec_val\n            \n            # If the number was negative, the decimal part subtraction is handled by the sign\n            # But we need to ensure we don't double count the sign on the decimal\n            # Actually, simpler approach: convert whole string to scaled integer directly\n            \n            # Let's redo with a cleaner approach for signed numbers\n            if line[0] == '-':\n                int_val = -int(int_part)\n                dec_val = -int(dec_part)\n                line_lamports = int_val * 1_000_000_000 + dec_val\n            else:\n                int_val = int(int_part)\n                dec_val = int(dec_part)\n                line_lamports = int_val * 1_000_000_000 + dec_val\n            \n            total_lamports += line_lamports\n        else:\n            # No decimal point\n            sign = line[0] if line[0] in ['+', '-'] else ''\n            num = int(line)\n            \n            if sign == '-':\n                total_lamports += num * 1_000_000_000\n            else:\n                total_lamports += num * 1_000_000_000\n    \n    print(total_lamports)\n\nif __name__ == \"__main__\":\n    main()\n"
+    }
+   ]
+  },
+  {
+   "task": "sol-amounts",
+   "attempt": 4,
+   "state": "done",
+   "tries": 1,
+   "reward": 1.0,
+   "reason": "passed",
+   "seconds": 0.600904724999964,
+   "finished": 1798216384.9987082,
+   "answers": [
+    {
+     "solution.py": "import sys\n\ndef main():\n    total_lamports = 0\n    \n    for line in sys.stdin:\n        line = line.strip()\n        if not line:\n            continue\n        \n        # Split the string into integer and decimal parts manually\n        # to avoid floating point precision issues.\n        # Format can be: \"1.5\", \"-0.000000001\", \"100\", \"-123.456789\"\n        \n        if '.' in line:\n            integer_part, decimal_part = line.split('.', 1)\n        else:\n            integer_part = line\n            decimal_part = \"\"\n        \n        # Handle negative numbers for the integer part\n        sign = 1\n        if integer_part.startswith('-'):\n            sign = -1\n            integer_part = integer_part[1:]\n        elif line.startswith('-'):\n            # Case where integer part is empty (e.g., \"-.5\")\n            sign = -1\n            integer_part = \"0\"\n        \n        # Parse integer part\n        try:\n            int_val = int(integer_part)\n        except ValueError:\n            int_val = 0\n            \n        # Parse decimal part\n        # We need to treat the decimal part as an integer and shift it by 9 places\n        # because max decimal places is 9.\n        if decimal_part:\n            # Pad or truncate to 9 digits for uniformity\n            # Actually, we just need to calculate value = int(decimal_part) / 10^len(decimal_part)\n            # Then convert to lamports (multiply by 10^9)\n            # So contribution = int(decimal_part) * (10^9 / 10^len(decimal_part))\n            \n            decimal_len = len(decimal_part)\n            decimal_val = int(decimal_part)\n            \n            # Calculate the shift factor: 10^(9 - decimal_len)\n            # If decimal_len > 9, this would be a fraction, but problem says max 9.\n            # If decimal_len < 9, we multiply.\n            \n            shift = 9 - decimal_len\n            decimal_lamports = decimal_val * (10 ** shift)\n        else:\n            decimal_lamports = 0\n        \n        # Combine integer and decimal parts\n        # Total lamports for this line = (int_val * 10^9) + decimal_lamports\n        # Apply sign\n        line_lamports = sign * (int_val * 10**9 + decimal_lamports)\n        \n        total_lamports += line_lamports\n    \n    print(total_lamports)\n\nif __name__ == \"__main__\":\n    main()\n"
+    }
+   ]
+  },
+  {
+   "task": "window-limit",
+   "attempt": 0,
+   "state": "done",
+   "tries": 1,
+   "reward": 1.0,
+   "reason": "passed",
+   "seconds": 0.799240454000028,
+   "finished": 1798214226.2361343,
+   "answers": [
+    {
+     "solution.py": "import sys\nfrom collections import deque\n\ndef solve():\n    # Read all lines from standard input\n    input_data = sys.stdin.read().splitlines()\n    \n    if not input_data:\n        return\n\n    # First line contains limit and window\n    first_line = input_data[0].split()\n    limit = int(first_line[0])\n    window = int(first_line[1])\n\n    # We will process the rest of the lines\n    requests = input_data[1:]\n\n    # Dictionary to store the queue of allowed request times for each key\n    # key -> deque of times (in increasing order)\n    key_requests = {}\n\n    output = []\n\n    for line in requests:\n        if not line.strip():\n            continue\n        \n        parts = line.split()\n        time = int(parts[0])\n        key = parts[1]\n\n        # Initialize deque for this key if not exists\n        if key not in key_requests:\n            key_requests[key] = deque()\n\n        q = key_requests[key]\n\n        # Remove requests that are outside the window (time - window, time]\n        # We need to keep requests where: time - window < old_time <= time\n        # So remove if old_time <= time - window\n        cutoff = time - window\n        while q and q[0] <= cutoff:\n            q.popleft()\n\n        # Check if allowing this request would exceed the limit\n        # Condition: fewer than `limit` requests from the same key were allowed in the interval\n        # So if len(q) < limit, we allow it.\n        if len(q) < limit:\n            q.append(time)\n            output.append(\"allow\")\n        else:\n            output.append(\"deny\")\n\n    # Print all results\n    print('\\n'.join(output))\n\nif __name__ == \"__main__\":\n    solve()\n"
+    }
+   ]
+  },
+  {
+   "task": "window-limit",
+   "attempt": 1,
+   "state": "done",
+   "tries": 1,
+   "reward": 1.0,
+   "reason": "passed",
+   "seconds": 0.7896327119997295,
+   "finished": 1798214577.4145508,
+   "answers": [
+    {
+     "solution.py": "import sys\nfrom collections import deque\n\ndef solve():\n    # Read all lines from standard input\n    lines = sys.stdin.read().splitlines()\n    if not lines:\n        return\n\n    # First line: limit and window\n    limit, window = map(int, lines[0].split())\n\n    # Dictionary to store the queue of allowed request times for each key\n    # key -> deque of times (monotonic increasing)\n    request_times = {}\n\n    results = []\n\n    # Process subsequent lines: time key\n    for line in lines[1:]:\n        if not line.strip():\n            continue\n        time_str, key = line.split()\n        time = int(time_str)\n\n        if key not in request_times:\n            request_times[key] = deque()\n\n        req_queue = request_times[key]\n\n        # Remove times that are outside the window (time - window, time]\n        # We keep times t such that t > time - window\n        # So we remove t where t <= time - window\n        while req_queue and req_queue[0] <= time - window:\n            req_queue.popleft()\n\n        # Check if allowing this request would exceed the limit\n        # We need fewer than 'limit' requests already in the window\n        # So if len(req_queue) < limit, we allow it\n        if len(req_queue) < limit:\n            req_queue.append(time)\n            results.append(\"allow\")\n        else:\n            results.append(\"deny\")\n\n    # Print all results\n    print('\\n'.join(results))\n\nif __name__ == \"__main__\":\n    solve()\n"
+    }
+   ]
+  },
+  {
+   "task": "window-limit",
+   "attempt": 2,
+   "state": "done",
+   "tries": 1,
+   "reward": 1.0,
+   "reason": "passed",
+   "seconds": 0.7634900930002004,
+   "finished": 1798215059.3110063,
+   "answers": [
+    {
+     "solution.py": "import sys\nfrom collections import deque\n\ndef main():\n    input_data = sys.stdin.read().split()\n    if not input_data:\n        return\n\n    iterator = iter(input_data)\n    \n    try:\n        limit = int(next(iterator))\n        window = int(next(iterator))\n    except StopIteration:\n        return\n\n    # Dictionary to store queues of allowed request times for each key\n    # Key: client key (string)\n    # Value: deque of integers (allowed times), sorted ascending\n    key_queues = {}\n\n    results = []\n\n    while True:\n        try:\n            time_str = next(iterator)\n            key_str = next(iterator)\n        except StopIteration:\n            break\n\n        time = int(time_str)\n        key = key_str\n\n        # If key not seen before, start a new queue\n        if key not in key_queues:\n            key_queues[key] = deque()\n\n        q = key_queues[key]\n\n        # Remove times that are outside the window (time - window, time]\n        # We keep times t such that t > time - window\n        # So we remove t if t <= time - window\n        cutoff = time - window\n        while q and q[0] <= cutoff:\n            q.popleft()\n\n        # Check if allowing this request would exceed the limit\n        if len(q) < limit:\n            q.append(time)\n            results.append(\"allow\")\n        else:\n            results.append(\"deny\")\n\n    print('\\n'.join(results))\n\nif __name__ == \"__main__\":\n    main()\n"
+    }
+   ]
+  },
+  {
+   "task": "window-limit",
+   "attempt": 3,
+   "state": "done",
+   "tries": 1,
+   "reward": 1.0,
+   "reason": "passed",
+   "seconds": 0.6652411700001721,
+   "finished": 1798215871.3335016,
+   "answers": [
+    {
+     "solution.py": "import sys\nfrom collections import deque\n\ndef solve():\n    input_data = sys.stdin.read().split()\n    if not input_data:\n        return\n\n    iterator = iter(input_data)\n    \n    try:\n        limit = int(next(iterator))\n        window = int(next(iterator))\n    except StopIteration:\n        return\n\n    # Dictionary to store queues of allowed request times for each key\n    # key -> deque of times (sorted, increasing)\n    key_times = {}\n    \n    results = []\n\n    while True:\n        try:\n            time = int(next(iterator))\n            key = next(iterator)\n        except StopIteration:\n            break\n\n        # Get the deque for this key, initialize if not exists\n        if key not in key_times:\n            key_times[key] = deque()\n\n        q = key_times[key]\n\n        # Remove times that are outside the window (time - window, time]\n        # We need to keep times t such that t > time - window\n        # So remove all t where t <= time - window\n        while q and q[0] <= time - window:\n            q.popleft()\n\n        # Check if allowing this request would exceed the limit\n        # Condition: fewer than `limit` requests were allowed in the interval\n        # Current count of allowed requests in window is len(q)\n        if len(q) < limit:\n            q.append(time)\n            results.append(\"allow\")\n        else:\n            results.append(\"deny\")\n\n    print('\\n'.join(results))\n\nif __name__ == \"__main__\":\n    solve()\n"
+    }
+   ]
+  },
+  {
+   "task": "window-limit",
+   "attempt": 4,
+   "state": "done",
+   "tries": 1,
+   "reward": 1.0,
+   "reason": "passed",
+   "seconds": 0.5838922279999679,
+   "finished": 1798216439.4164898,
+   "answers": [
+    {
+     "solution.py": "import sys\nfrom collections import deque\n\ndef solve():\n    input_data = sys.stdin.read().split()\n    if not input_data:\n        return\n\n    iterator = iter(input_data)\n    \n    try:\n        limit_str = next(iterator)\n        window_str = next(iterator)\n        limit = int(limit_str)\n        window = int(window_str)\n    except StopIteration:\n        return\n\n    # Queue stores tuples of (time, key) for allowed requests\n    # We only need to keep requests within the window [time - window, time]\n    # Since times are non-decreasing, we can manage the window by checking the oldest time\n    allowed_requests = deque()\n    \n    # Dictionary to quickly access the deque for each key\n    key_queues = {}\n\n    results = []\n\n    while True:\n        try:\n            time_str = next(iterator)\n            key_str = next(iterator)\n            time = int(time_str)\n            key = key_str\n        except StopIteration:\n            break\n\n        current_time = time\n        key_window_start = current_time - window\n\n        # Remove old requests that are outside the window for this key\n        if key in key_queues:\n            q = key_queues[key]\n            # Pop from the left while the time is <= window_start (outside the half-open interval (window_start, current_time])\n            # The condition for being IN the window is: window_start < request_time <= current_time\n            # So we remove if request_time <= window_start\n            while q and q[0][0] <= key_window_start:\n                q.popleft()\n        \n        # Check if allowing this request would exceed the limit\n        # The limit is: fewer than `limit` requests in (time - window, time]\n        # So if current count in window < limit, we allow it.\n        # If current count == limit, we deny it.\n        \n        current_count = len(key_queues.get(key, deque()))\n        \n        if current_count < limit:\n            results.append(\"allow\")\n            # Add this request to the queue\n            if key not in key_queues:\n                key_queues[key] = deque()\n            key_queues[key].append((current_time, key))\n        else:\n            results.append(\"deny\")\n            # Denied requests don't count, so we don't add them to the queue\n\n    print('\\n'.join(results))\n\nif __name__ == \"__main__\":\n    solve()\n"
+    }
+   ]
+  }
+ ]
+}

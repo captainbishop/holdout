@@ -2,6 +2,7 @@ name: test
 on: [push, pull_request]
 permissions:
   contents: read
+  attestations: read
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -41,3 +42,11 @@ jobs:
           sudo systemctl reload docker
       - run: pip install -e ".[dev]"
       - run: pytest -q
+      - name: Check the saved runs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for run in results/*.json; do
+            gh attestation verify "$run" --repo captainbishop/holdout
+            holdout verify suites/starter "$run"
+          done
