@@ -23,7 +23,15 @@ AS_NOBODY = (
 ])
 def test_resource_limits_are_what_stop_it(attack, expected):
     code = {"/app/p.py": File(HOSTILE[attack].encode())}
-    assert sandbox.run(IMAGE, code, AS_NOBODY, Limits(seconds=6)).stopped in expected
+    for last in (False, False, True):
+        try:
+            result = sandbox.run(IMAGE, code, AS_NOBODY, Limits(seconds=6))
+            break
+        except sandbox.SandboxDied:
+            # Docker sometimes misses the reason for a memory kill. A worker tries again then, so this does too.
+            if last:
+                raise
+    assert result.stopped in expected
 
 
 def test_what_code_can_see():
