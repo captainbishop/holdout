@@ -82,8 +82,14 @@ def follow(client: Client, run: str) -> dict:
 
 
 def find(client: Client, run: str) -> dict:
-    """Read a run from a file that `holdout save` wrote, or ask the server for it."""
-    return json.loads(Path(run).read_text()) if Path(run).is_file() else client.get(f"/runs/{run}")
+    """Read a run from a file that `holdout save` wrote, or ask the server for it.
+
+    A folder of those files, one for each suite, counts as one run.
+    """
+    path = Path(run)
+    if path.is_dir():
+        return stats.join([json.loads(file.read_text()) for file in sorted(path.glob("*.json"))])
+    return json.loads(path.read_text()) if path.is_file() else client.get(f"/runs/{run}")
 
 
 def read_answers(folder: Path, task: tasks.Task) -> list[Answer]:

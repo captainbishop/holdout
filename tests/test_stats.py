@@ -26,6 +26,19 @@ def test_a_better_average_does_not_excuse_a_regression():
     assert v.regressions == [("a", 1.0, 0.5)]
 
 
+def test_several_suites_get_one_verdict():
+    easy, hard, worse = fake({"a": [1, 1]}), fake({"b": [1, 1], "c": [0, 0]}), fake({"b": [1, 0], "c": [1, 1]})
+    hard["suite"] = worse["suite"] = "another"
+    v = stats.compare(stats.join([easy, hard]), stats.join([easy, worse]))
+    assert v.regressions == [("b", 1.0, 0.5)]
+    assert (v.base, v.candidate, v.ship) == (pytest.approx(2 / 3), pytest.approx(5 / 6), False)
+    assert stats.compare(stats.join([easy]), easy).ship
+    with pytest.raises(ValueError, match="different suites"):
+        stats.compare(stats.join([easy, hard]), easy)
+    with pytest.raises(ValueError, match="a task called a"):
+        stats.join([easy, easy])
+
+
 def test_a_flaky_baseline_task_is_not_a_regression():
     assert stats.compare(fake({"a": [1, 0], "b": [1, 1]}), fake({"a": [0, 0], "b": [1, 1]})).ship
 

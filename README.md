@@ -74,12 +74,12 @@ The gate lets 1214 through because it passed every attempt at the five tasks 101
 
 ### Check the results
 
-`results/` holds every answer from both runs, so you can check the tables yourself:
+`results/` has a folder for each model, with one file for each suite. Every answer is in there, so you can check the tables yourself:
 
 ```bash
-holdout gate results/qwen3-8b.json results/qwen3.5-9b.json    # compare two models
-holdout verify suites/starter results/qwen3.5-9b.json         # grade the answers again
-gh attestation verify results/qwen3.5-9b.json --repo captainbishop/holdout
+holdout gate results/qwen3-8b results/qwen3.5-9b                 # compare two models
+holdout verify suites/starter results/qwen3.5-9b/starter.json    # grade the answers again
+gh attestation verify results/qwen3.5-9b/starter.json --repo captainbishop/holdout
 ```
 
 The last command checks GitHub's signature, which shows that the file came out of a workflow in this repository and hasn't been edited since. The tests check all four signatures and grade all 120 attempts again on every push.
@@ -115,7 +115,7 @@ To grade files you already have, put them in a folder, name each one after its t
 | Command | What it does |
 | --- | --- |
 | `holdout run SUITE` | Queues a run for a model, for files you already have or for the reference solutions, and follows it live. |
-| `holdout gate BASELINE CANDIDATE` | Compares two runs and exits 1 if the candidate shouldn't ship, so a release script can stop there. |
+| `holdout gate BASELINE CANDIDATE` | Compares two runs and exits 1 if the candidate shouldn't ship, so a release script can stop there. To judge several suites together, pass two folders with a saved run of each. |
 | `holdout save RUN FILE` | Writes a finished run to a file, with every answer in it. `show` and `gate` can read the file without a server. |
 | `holdout verify SUITE FILE` | Grades the answers in a saved run again and exits 1 if any score is different. |
 | `holdout list`, `show`, `logs`, `cancel` | Find a run, read its results or output, or stop it. |

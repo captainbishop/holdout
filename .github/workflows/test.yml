@@ -46,7 +46,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          for run in results/*.json; do
+          for run in results/*/*.json; do
             gh attestation verify "$run" --repo captainbishop/holdout
-            holdout verify suites/starter "$run"
+            holdout verify "suites/$(basename "$run" .json)" "$run"
           done

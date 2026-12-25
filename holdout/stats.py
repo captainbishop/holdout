@@ -24,6 +24,18 @@ def problems(run: dict) -> list[str]:
     return [f"{n} {'failed to run' if state == 'error' else state}" for state, n in sorted(counts.items())]
 
 
+def join(runs: list[dict]) -> dict:
+    """Put runs of different suites together, so one verdict covers them all."""
+    if not runs:
+        raise ValueError("there are no saved runs in this folder")
+    tasks = [task for run in runs for task in {job["task"] for job in run["jobs"]}]
+    if len(set(tasks)) < len(tasks):
+        raise ValueError(f"two runs in this folder have a task called {max(tasks, key=tasks.count)}")
+    if len(runs) == 1:
+        return runs[0]
+    return {"suite": [run["suite"] for run in runs], "jobs": [job for run in runs for job in run["jobs"]]}
+
+
 def interval(values: list[float], *, floor: float = 0, rounds: int = 10_000, seed: int = 0) -> tuple[float, float]:
     """95% bootstrap interval for the mean.
 
@@ -59,7 +71,7 @@ def compare(base: dict, candidate: dict) -> Verdict:
     """Block a release on any regression: a task the baseline always passed and the
     candidate failed at least once. A better average doesn't make up for it."""
     if base["suite"] != candidate["suite"]:
-        raise ValueError("these runs used different versions of the suite")
+        raise ValueError("these runs used different suites, or different versions of one")
     a, b = rates(base), rates(candidate)
     shared = sorted(a.keys() & b.keys())
     if not shared:

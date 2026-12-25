@@ -275,7 +275,8 @@ def test_the_gate_holds_back_a_regression(server, workers, tmp_path):
 
 def test_a_saved_run_needs_no_server(server, workers, tmp_path):
     out, _ = call(server, "run", str(SUITE), "--name", "reference", "--attempts", "2")
-    path = tmp_path / "reference.json"
+    path = tmp_path / "reference" / "starter.json"
+    path.parent.mkdir()
     assert call(server, "save", re.search(r"Run (\w+)", out)[1], str(path))[1] == 0
     alone = {"HOLDOUT_URL": "http://127.0.0.1:1"}
     assert call(alone, "show", str(path))[0].strip() in out
@@ -283,6 +284,13 @@ def test_a_saved_run_needs_no_server(server, workers, tmp_path):
     assert call(alone, "verify", str(SUITE), str(path)) == ("12 of 12 scores match\n", 0)
 
     saved = json.loads(path.read_text())
+    more = [job | {"task": f"harder-{job['task']}", "tokens_in": 1000, "tokens_out": 2000} for job in saved["jobs"]]
+    (path.parent / "harder.json").write_text(json.dumps(saved | {"suite": "another suite", "jobs": more}))
+    out = call(alone, "show", str(path.parent))[0]
+    assert "100% average pass rate over 12 tasks" in out
+    assert "12,000 tokens in, 24,000 out, counted for 12 of 24 attempts" in out
+    assert "SHIP" in call(alone, "gate", str(path.parent), str(path.parent))[0]
+    assert "different suites" in call(alone, "gate", str(path.parent), str(path))[0]
     saved["jobs"][3]["answers"], saved["jobs"][4]["reward"] = [{"solution.py": "print('wrong')"}], 0
     path.write_text(json.dumps(saved))
     out, code = call(alone, "verify", str(SUITE), str(path))
