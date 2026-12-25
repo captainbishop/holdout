@@ -1,0 +1,462 @@
+{
+ "id": "259c5e33f2d5bf39",
+ "name": "deepseek-v4p1-flash-1017",
+ "suite": "da1ab169371e271f3db51e0968f756769465d02418074f05da873103a11d8942",
+ "solver": {
+  "kind": "model",
+  "model": "accounts/fireworks/models/deepseek-v4p1-flash-1017",
+  "max_tokens": 16384
+ },
+ "attempts": 5,
+ "created": 1798238471.445488,
+ "jobs": [
+  {
+   "task": "base58-check",
+   "attempt": 0,
+   "state": "done",
+   "tries": 1,
+   "reward": 1.0,
+   "reason": "passed",
+   "seconds": 0.35565440400000625,
+   "finished": 1798238495.108601,
+   "answers": [
+    {
+     "solution.py": "import sys\n\nALPHABET = b\"123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz\"\nVALUES = [-1] * 256\nfor i, ch in enumerate(ALPHABET):\n    VALUES[ch] = i\n\n\ndef is_valid(s: bytes) -> bool:\n    n = len(s)\n    zeros = 0\n\n    while zeros < n and s[zeros] == ord(\"1\"):\n        zeros += 1\n        if zeros > 32:\n            return False\n\n    if zeros == 32:\n        return zeros == n\n\n    if zeros == n:\n        return False\n\n    rest_len = n - zeros\n    if rest_len > 44:\n        return False\n\n    value = 0\n    for ch in s[zeros:]:\n        digit = VALUES[ch]\n        if digit < 0:\n            return False\n        value = value * 58 + digit\n\n    if value == 0:\n        return False\n\n    byte_length = (value.bit_length() + 7) // 8\n    return zeros + byte_length == 32\n\n\ndef main() -> None:\n    lines = sys.stdin.buffer.read().splitlines()\n    output = [\"valid\" if is_valid(line) else \"invalid\" for line in lines]\n    sys.stdout.write(\"\\n\".join(output))\n    if output:\n        sys.stdout.write(\"\\n\")\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    }
+   ]
+  },
+  {
+   "task": "base58-check",
+   "attempt": 1,
+   "state": "done",
+   "tries": 1,
+   "reward": 1.0,
+   "reason": "passed",
+   "seconds": 0.368523343999982,
+   "finished": 1798238516.5967705,
+   "answers": [
+    {
+     "solution.py": "import sys\n\nALPHABET = b\"123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz\"\nVALUE = {c: i for i, c in enumerate(ALPHABET)}\n\n\ndef is_valid(s: bytes) -> bool:\n    length = len(s)\n\n    # A 32-byte base58 value can have at most 44 base58 characters.\n    # It also cannot have fewer than 32 characters because leading '1's\n    # each directly represent a zero byte.\n    if length < 32 or length > 44:\n        return False\n\n    n = 0\n    for c in s:\n        digit = VALUE.get(c)\n        if digit is None:\n            return False\n        n = n * 58 + digit\n\n    leading_zeros = 0\n    for c in s:\n        if c == ord(\"1\"):\n            leading_zeros += 1\n        else:\n            break\n\n    if n == 0:\n        return leading_zeros == 32\n\n    byte_length = (n.bit_length() + 7) // 8\n    return leading_zeros + byte_length == 32\n\n\ndef main() -> None:\n    output = []\n\n    for line in sys.stdin.buffer:\n        s = line.rstrip(b\"\\n\")\n        if s.endswith(b\"\\r\"):\n            s = s[:-1]\n\n        output.append(b\"valid\" if is_valid(s) else b\"invalid\")\n\n    sys.stdout.buffer.write(b\"\\n\".join(output))\n    if output:\n        sys.stdout.buffer.write(b\"\\n\")\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    }
+   ]
+  },
+  {
+   "task": "base58-check",
+   "attempt": 2,
+   "state": "done",
+   "tries": 1,
+   "reward": 1.0,
+   "reason": "passed",
+   "seconds": 0.39216850700000805,
+   "finished": 1798238534.563426,
+   "answers": [
+    {
+     "solution.py": "import sys\n\nALPHABET = b\"123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz\"\n\nINDEX = [-1] * 256\nfor value, char in enumerate(ALPHABET):\n    INDEX[char] = value\n\n\ndef is_valid_base58_32(s: bytes) -> bool:\n    n = len(s)\n\n    i = 0\n    while i < n and s[i] == ord('1'):\n        i += 1\n\n    leading_zeros = i\n\n    if leading_zeros > 32:\n        return False\n\n    max_number_bytes = 32 - leading_zeros\n    number = []  # little-endian base-256 representation\n\n    for pos in range(i, n):\n        digit = INDEX[s[pos]]\n        if digit < 0:\n            return False\n\n        carry = digit\n        for j in range(len(number)):\n            carry += number[j] * 58\n            number[j] = carry & 0xFF\n            carry >>= 8\n\n        while carry:\n            number.append(carry & 0xFF)\n            carry >>= 8\n\n        if len(number) > max_number_bytes:\n            return False\n\n    return leading_zeros + len(number) == 32\n\n\ndef main() -> None:\n    output = []\n\n    for line in sys.stdin.buffer:\n        if line.endswith(b\"\\n\"):\n            line = line[:-1]\n            if line.endswith(b\"\\r\"):\n                line = line[:-1]\n\n        output.append(\"valid\\n\" if is_valid_base58_32(line) else \"invalid\\n\")\n\n    sys.stdout.write(\"\".join(output))\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    }
+   ]
+  },
+  {
+   "task": "base58-check",
+   "attempt": 3,
+   "state": "done",
+   "tries": 1,
+   "reward": 1.0,
+   "reason": "passed",
+   "seconds": 0.3810387990000095,
+   "finished": 1798238552.0743015,
+   "answers": [
+    {
+     "solution.py": "import sys\n\nALPHABET = b\"123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz\"\nDECODE = {ch: i for i, ch in enumerate(ALPHABET)}\n\n\ndef valid_base58_32(s: bytes) -> bool:\n    leading_ones = 0\n    n = len(s)\n\n    while leading_ones < n and s[leading_ones] == 0x31:  # ord('1')\n        leading_ones += 1\n\n    if leading_ones > 32:\n        return False\n\n    rest = s[leading_ones:]\n\n    if len(rest) > 44:\n        return False\n\n    value = 0\n    for ch in rest:\n        digit = DECODE.get(ch)\n        if digit is None:\n            return False\n        value = value * 58 + digit\n\n    if rest:\n        byte_len = (value.bit_length() + 7) // 8\n    else:\n        byte_len = 0\n\n    return leading_ones + byte_len == 32\n\n\ndef main() -> None:\n    output = []\n\n    for raw in sys.stdin.buffer:\n        s = raw\n        if s.endswith(b\"\\n\"):\n            s = s[:-1]\n            if s.endswith(b\"\\r\"):\n                s = s[:-1]\n\n        output.append(\"valid\\n\" if valid_base58_32(s) else \"invalid\\n\")\n\n    sys.stdout.write(\"\".join(output))\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    }
+   ]
+  },
+  {
+   "task": "base58-check",
+   "attempt": 4,
+   "state": "done",
+   "tries": 1,
+   "reward": 1.0,
+   "reason": "passed",
+   "seconds": 0.3860528690000251,
+   "finished": 1798238573.5492885,
+   "answers": [
+    {
+     "solution.py": "import sys\n\nALPHABET = \"123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz\"\nVALUES = {ch: i for i, ch in enumerate(ALPHABET)}\n\n\ndef valid_base58_32(s: str) -> bool:\n    if len(s) > 100:\n        return False\n\n    leading_zeros = 0\n    i = 0\n    n = len(s)\n\n    while i < n and s[i] == '1':\n        leading_zeros += 1\n        i += 1\n\n    if leading_zeros > 32:\n        return False\n\n    value = 0\n    for ch in s[i:]:\n        digit = VALUES.get(ch)\n        if digit is None:\n            return False\n        value = value * 58 + digit\n\n    if value == 0:\n        byte_length = leading_zeros\n    else:\n        byte_length = leading_zeros + (value.bit_length() + 7) // 8\n\n    return byte_length == 32\n\n\ndef main() -> None:\n    for line in sys.stdin:\n        s = line.rstrip('\\n')\n        if valid_base58_32(s):\n            sys.stdout.write(\"valid\\n\")\n        else:\n            sys.stdout.write(\"invalid\\n\")\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    }
+   ]
+  },
+  {
+   "task": "merge-slots",
+   "attempt": 0,
+   "state": "done",
+   "tries": 1,
+   "reward": 1.0,
+   "reason": "passed",
+   "seconds": 0.38406444299999976,
+   "finished": 1798238474.7827985,
+   "answers": [
+    {
+     "solution.py": "import sys\n\n\ndef main():\n    ranges = []\n\n    for line in sys.stdin.buffer:\n        parts = line.split()\n        if len(parts) < 2:\n            continue\n\n        start = int(parts[0])\n        end = int(parts[1])\n        ranges.append((start, end))\n\n    if not ranges:\n        return\n\n    ranges.sort()\n\n    merged = []\n    current_start, current_end = ranges[0]\n\n    for start, end in ranges[1:]:\n        if start <= current_end + 1:\n            if end > current_end:\n                current_end = end\n        else:\n            merged.append((current_start, current_end))\n            current_start, current_end = start, end\n\n    merged.append((current_start, current_end))\n\n    output = \"\\n\".join(f\"{start} {end}\" for start, end in merged)\n    sys.stdout.write(output + \"\\n\")\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    }
+   ]
+  },
+  {
+   "task": "merge-slots",
+   "attempt": 1,
+   "state": "done",
+   "tries": 1,
+   "reward": 1.0,
+   "reason": "passed",
+   "seconds": 0.37142955799998845,
+   "finished": 1798238488.3933103,
+   "answers": [
+    {
+     "solution.py": "import sys\n\n\ndef main():\n    data = sys.stdin.buffer.read().split()\n    if not data:\n        return\n\n    ranges = []\n    for i in range(0, len(data), 2):\n        start = int(data[i])\n        end = int(data[i + 1])\n        ranges.append((start, end))\n\n    ranges.sort()\n\n    merged = []\n    current_start, current_end = ranges[0]\n\n    for start, end in ranges[1:]:\n        if start <= current_end + 1:\n            if end > current_end:\n                current_end = end\n        else:\n            merged.append((current_start, current_end))\n            current_start, current_end = start, end\n\n    merged.append((current_start, current_end))\n\n    output = \"\".join(f\"{start} {end}\\n\" for start, end in merged)\n    sys.stdout.write(output)\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    }
+   ]
+  },
+  {
+   "task": "merge-slots",
+   "attempt": 2,
+   "state": "done",
+   "tries": 1,
+   "reward": 1.0,
+   "reason": "passed",
+   "seconds": 0.40683950000004643,
+   "finished": 1798238513.2687285,
+   "answers": [
+    {
+     "solution.py": "import sys\n\n\ndef main():\n    data = sys.stdin.read().split()\n    if not data:\n        return\n\n    intervals = []\n    for i in range(0, len(data), 2):\n        start = int(data[i])\n        end = int(data[i + 1])\n        intervals.append((start, end))\n\n    intervals.sort()\n\n    merged = []\n    for start, end in intervals:\n        if not merged or start > merged[-1][1] + 1:\n            merged.append([start, end])\n        else:\n            if end > merged[-1][1]:\n                merged[-1][1] = end\n\n    output = [f\"{start} {end}\" for start, end in merged]\n    sys.stdout.write(\"\\n\".join(output))\n    if output:\n        sys.stdout.write(\"\\n\")\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    }
+   ]
+  },
+  {
+   "task": "merge-slots",
+   "attempt": 3,
+   "state": "done",
+   "tries": 1,
+   "reward": 1.0,
+   "reason": "passed",
+   "seconds": 0.4189642430000049,
+   "finished": 1798238537.1449935,
+   "answers": [
+    {
+     "solution.py": "import sys\n\n\ndef main() -> None:\n    ranges = []\n\n    for line in sys.stdin.buffer:\n        line = line.strip()\n        if not line:\n            continue\n        start, end = map(int, line.split())\n        ranges.append((start, end))\n\n    if not ranges:\n        return\n\n    ranges.sort()\n\n    merged = []\n    current_start, current_end = ranges[0]\n\n    for start, end in ranges[1:]:\n        if start <= current_end + 1:\n            if end > current_end:\n                current_end = end\n        else:\n            merged.append((current_start, current_end))\n            current_start, current_end = start, end\n\n    merged.append((current_start, current_end))\n\n    sys.stdout.write(\n        \"\\n\".join(f\"{start} {end}\" for start, end in merged)\n    )\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    }
+   ]
+  },
+  {
+   "task": "merge-slots",
+   "attempt": 4,
+   "state": "done",
+   "tries": 1,
+   "reward": 1.0,
+   "reason": "passed",
+   "seconds": 0.40953438299999334,
+   "finished": 1798238556.5058486,
+   "answers": [
+    {
+     "solution.py": "import sys\n\n\ndef main():\n    data = sys.stdin.buffer.read().split()\n    if not data:\n        return\n\n    ranges = []\n    for i in range(0, len(data) - 1, 2):\n        start = int(data[i])\n        end = int(data[i + 1])\n        ranges.append((start, end))\n\n    ranges.sort()\n\n    merged = []\n    current_start, current_end = ranges[0]\n\n    for start, end in ranges[1:]:\n        if start <= current_end + 1:\n            if end > current_end:\n                current_end = end\n        else:\n            merged.append((current_start, current_end))\n            current_start, current_end = start, end\n\n    merged.append((current_start, current_end))\n\n    output = \"\\n\".join(f\"{start} {end}\" for start, end in merged)\n    sys.stdout.write(output + \"\\n\")\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    }
+   ]
+  },
+  {
+   "task": "retry-after",
+   "attempt": 0,
+   "state": "done",
+   "tries": 1,
+   "reward": 1.0,
+   "reason": "passed",
+   "seconds": 0.8224352159999739,
+   "finished": 1798238509.8710778,
+   "answers": [
+    {
+     "solution.py": "import sys\nimport re\nfrom datetime import timezone\nfrom email.utils import parsedate_to_datetime\n\nMONTH = r\"(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\"\nDAY = r\"(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)\"\nDAY_LONG = r\"(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\"\nTIME = r\"\\d{2}:\\d{2}:\\d{2}\"\n\nIMF_RE = re.compile(rf\"^{DAY}, \\d{{2}} {MONTH} \\d{{4}} {TIME} GMT$\")\nRFC850_RE = re.compile(rf\"^{DAY_LONG}, \\d{{2}}-{MONTH}-\\d{{2}} {TIME} GMT$\")\nASCTIME_RE = re.compile(rf\"^{DAY} {MONTH} (?: \\d|\\d{{2}}) {TIME} \\d{{4}}$\")\n\n\ndef parse_http_date(value):\n    if not (\n        IMF_RE.fullmatch(value)\n        or RFC850_RE.fullmatch(value)\n        or ASCTIME_RE.fullmatch(value)\n    ):\n        return None\n\n    try:\n        dt = parsedate_to_datetime(value)\n    except (TypeError, ValueError):\n        return None\n\n    if dt is None:\n        return None\n\n    if dt.tzinfo is None:\n        dt = dt.replace(tzinfo=timezone.utc)\n\n    try:\n        return int(dt.timestamp())\n    except (OverflowError, OSError, ValueError):\n        return None\n\n\ndef main():\n    lines = sys.stdin.read().splitlines()\n    if not lines:\n        return\n\n    try:\n        now = int(lines[0].strip())\n    except ValueError:\n        return\n\n    output = []\n\n    for value in lines[1:]:\n        if value and all('0' <= c <= '9' for c in value):\n            trimmed = value.lstrip('0')\n            output.append(trimmed if trimmed else '0')\n            continue\n\n        epoch = parse_http_date(value)\n\n        if epoch is None:\n            output.append(\"invalid\")\n        elif epoch <= now:\n            output.append(\"0\")\n        else:\n            output.append(str(epoch - now))\n\n    sys.stdout.write(\"\\n\".join(output))\n    if output:\n        sys.stdout.write(\"\\n\")\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    }
+   ]
+  },
+  {
+   "task": "retry-after",
+   "attempt": 1,
+   "state": "done",
+   "tries": 1,
+   "reward": 1.0,
+   "reason": "passed",
+   "seconds": 0.7331559119999724,
+   "finished": 1798238528.9566529,
+   "answers": [
+    {
+     "solution.py": "import sys\nimport re\nimport calendar\nfrom datetime import datetime, timezone\n\ntry:\n    sys.set_int_max_str_digits(0)\nexcept AttributeError:\n    pass\n\nINT_RE = re.compile(r\"[0-9]+\")\nDATE_RE = re.compile(\n    r\"(Mon|Tue|Wed|Thu|Fri|Sat|Sun), \"\n    r\"([0-9]{2}) \"\n    r\"(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \"\n    r\"([0-9]{4}) \"\n    r\"([0-9]{2}):([0-9]{2}):([0-9]{2}) GMT\"\n)\n\nMONTHS = {\n    \"Jan\": 1, \"Feb\": 2, \"Mar\": 3, \"Apr\": 4,\n    \"May\": 5, \"Jun\": 6, \"Jul\": 7, \"Aug\": 8,\n    \"Sep\": 9, \"Oct\": 10, \"Nov\": 11, \"Dec\": 12\n}\n\nWEEKDAYS = {\n    \"Mon\": 0, \"Tue\": 1, \"Wed\": 2, \"Thu\": 3,\n    \"Fri\": 4, \"Sat\": 5, \"Sun\": 6\n}\n\n\ndef parse_date(s):\n    match = DATE_RE.fullmatch(s)\n    if not match:\n        return None\n\n    day_name, day, month_name, year, hour, minute, second = match.groups()\n\n    try:\n        dt = datetime(\n            int(year),\n            MONTHS[month_name],\n            int(day),\n            int(hour),\n            int(minute),\n            int(second),\n            tzinfo=timezone.utc\n        )\n    except ValueError:\n        return None\n\n    if dt.weekday() != WEEKDAYS[day_name]:\n        return None\n\n    return calendar.timegm(dt.utctimetuple())\n\n\ndef main():\n    lines = sys.stdin.read().splitlines()\n    if not lines:\n        return\n\n    now = int(lines[0].strip())\n    output = []\n\n    for value in lines[1:]:\n        if INT_RE.fullmatch(value):\n            normalized = value.lstrip(\"0\")\n            output.append(normalized if normalized else \"0\")\n            continue\n\n        timestamp = parse_date(value)\n        if timestamp is None:\n            output.append(\"invalid\")\n        else:\n            output.append(str(max(0, timestamp - now)))\n\n    sys.stdout.write(\"\\n\".join(output))\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    }
+   ]
+  },
+  {
+   "task": "retry-after",
+   "attempt": 2,
+   "state": "done",
+   "tries": 1,
+   "reward": 1.0,
+   "reason": "passed",
+   "seconds": 0.6492030790000172,
+   "finished": 1798238550.7889009,
+   "answers": [
+    {
+     "solution.py": "import sys\nimport re\nfrom datetime import datetime, timezone\n\nMONTHS = {\n    \"Jan\": 1, \"Feb\": 2, \"Mar\": 3, \"Apr\": 4, \"May\": 5, \"Jun\": 6,\n    \"Jul\": 7, \"Aug\": 8, \"Sep\": 9, \"Oct\": 10, \"Nov\": 11, \"Dec\": 12,\n}\n\nSHORT_WEEKDAYS = {\n    \"Mon\": 0, \"Tue\": 1, \"Wed\": 2, \"Thu\": 3, \"Fri\": 4, \"Sat\": 5, \"Sun\": 6,\n}\n\nLONG_WEEKDAYS = {\n    \"Monday\": 0, \"Tuesday\": 1, \"Wednesday\": 2, \"Thursday\": 3,\n    \"Friday\": 4, \"Saturday\": 5, \"Sunday\": 6,\n}\n\nDIGITS_RE = re.compile(r\"[0-9]+\")\n\nIMF_RE = re.compile(\n    r\"^(Mon|Tue|Wed|Thu|Fri|Sat|Sun), \"\n    r\"([0-9]{2}) \"\n    r\"(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \"\n    r\"([0-9]{4}) \"\n    r\"([0-9]{2}):([0-9]{2}):([0-9]{2}) GMT$\"\n)\n\nRFC850_RE = re.compile(\n    r\"^(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday), \"\n    r\"([0-9]{2})-\"\n    r\"(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)-\"\n    r\"([0-9]{2}) \"\n    r\"([0-9]{2}):([0-9]{2}):([0-9]{2}) GMT$\"\n)\n\nASCTIME_RE = re.compile(\n    r\"^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) \"\n    r\"(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \"\n    r\"( [0-9]|[0-9]{2}) \"\n    r\"([0-9]{2}):([0-9]{2}):([0-9]{2}) \"\n    r\"([0-9]{4})$\"\n)\n\nEPOCH = datetime(1970, 1, 1, tzinfo=timezone.utc)\n\n\ndef make_timestamp(year, month, day, hour, minute, second, expected_weekday):\n    try:\n        dt = datetime(\n            year, month, day, hour, minute, second,\n            tzinfo=timezone.utc\n        )\n    except ValueError:\n        return None\n\n    if dt.weekday() != expected_weekday:\n        return None\n\n    delta = dt - EPOCH\n    return delta.days * 86400 + delta.seconds\n\n\ndef expand_two_digit_year(yy, now):\n    try:\n        current_year = datetime.fromtimestamp(now, timezone.utc).year\n    except (OverflowError, OSError, ValueError):\n        current_year = 1970\n\n    year = (current_year // 100) * 100 + yy\n    if year > current_year + 50:\n        year -= 100\n    return year\n\n\ndef parse_http_date(value, now):\n    match = IMF_RE.fullmatch(value)\n    if match:\n        wd, day, mon, year, hour, minute, second = match.groups()\n        return make_timestamp(\n            int(year), MONTHS[mon], int(day),\n            int(hour), int(minute), int(second),\n            SHORT_WEEKDAYS[wd]\n        )\n\n    match = RFC850_RE.fullmatch(value)\n    if match:\n        wd, day, mon, yy, hour, minute, second = match.groups()\n        year = expand_two_digit_year(int(yy), now)\n        return make_timestamp(\n            year, MONTHS[mon], int(day),\n            int(hour), int(minute), int(second),\n            LONG_WEEKDAYS[wd]\n        )\n\n    match = ASCTIME_RE.fullmatch(value)\n    if match:\n        wd, mon, day, hour, minute, second, year = match.groups()\n        return make_timestamp(\n            int(year), MONTHS[mon], int(day),\n            int(hour), int(minute), int(second),\n            SHORT_WEEKDAYS[wd]\n        )\n\n    return None\n\n\ndef main():\n    lines = sys.stdin.read().splitlines()\n    if not lines:\n        return\n\n    now = int(lines[0].strip())\n    output = []\n\n    for value in lines[1:]:\n        if DIGITS_RE.fullmatch(value):\n            output.append(str(int(value)))\n            continue\n\n        timestamp = parse_http_date(value, now)\n        if timestamp is None:\n            output.append(\"invalid\")\n        else:\n            wait = timestamp - now\n            output.append(str(wait if wait > 0 else 0))\n\n    sys.stdout.write(\"\\n\".join(output))\n    if output:\n        sys.stdout.write(\"\\n\")\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    }
+   ]
+  },
+  {
+   "task": "retry-after",
+   "attempt": 3,
+   "state": "done",
+   "tries": 1,
+   "reward": 0.0,
+   "reason": "reply cut off at the token limit",
+   "seconds": 0.0,
+   "finished": 1798238585.7796614,
+   "answers": [
+    {}
+   ]
+  },
+  {
+   "task": "retry-after",
+   "attempt": 4,
+   "state": "done",
+   "tries": 1,
+   "reward": 1.0,
+   "reason": "passed",
+   "seconds": 0.7691459110000096,
+   "finished": 1798238600.9400647,
+   "answers": [
+    {
+     "solution.py": "import sys\nimport re\nimport datetime\nimport calendar\n\nMONTHS = {\n    \"Jan\": 1, \"Feb\": 2, \"Mar\": 3, \"Apr\": 4,\n    \"May\": 5, \"Jun\": 6, \"Jul\": 7, \"Aug\": 8,\n    \"Sep\": 9, \"Oct\": 10, \"Nov\": 11, \"Dec\": 12,\n}\n\nIMF_RE = re.compile(\n    r'^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun), '\n    r'([0-9]{2}) '\n    r'(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) '\n    r'([0-9]{4}) '\n    r'([0-9]{2}):([0-9]{2}):([0-9]{2}) GMT$'\n)\n\nRFC850_RE = re.compile(\n    r'^(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday), '\n    r'([0-9]{2})-(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)-([0-9]{2}) '\n    r'([0-9]{2}):([0-9]{2}):([0-9]{2}) GMT$'\n)\n\nASCTIME_RE = re.compile(\n    r'^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun) '\n    r'(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) '\n    r'(?:([0-9]{2})| ([0-9])) '\n    r'([0-9]{2}):([0-9]{2}):([0-9]{2}) '\n    r'([0-9]{4})$'\n)\n\nNUM_RE = re.compile(r'^[0-9]+$')\n\n\ndef make_datetime(year, month, day, hour, minute, second):\n    try:\n        return datetime.datetime(year, month, day, hour, minute, second)\n    except ValueError:\n        return None\n\n\ndef adjust_two_digit_year(yy, current_year):\n    century = (current_year // 100) * 100\n    year = century + yy\n    if year - current_year > 50:\n        year -= 100\n    return year\n\n\ndef parse_http_date(value, current_year):\n    match = IMF_RE.match(value)\n    if match:\n        day, month_name, year, hour, minute, second = match.groups()\n        return make_datetime(\n            int(year), MONTHS[month_name], int(day),\n            int(hour), int(minute), int(second)\n        )\n\n    match = RFC850_RE.match(value)\n    if match:\n        day, month_name, yy, hour, minute, second = match.groups()\n        year = adjust_two_digit_year(int(yy), current_year)\n        return make_datetime(\n            year, MONTHS[month_name], int(day),\n            int(hour), int(minute), int(second)\n        )\n\n    match = ASCTIME_RE.match(value)\n    if match:\n        month_name, day2, day1, hour, minute, second, year = match.groups()\n        day = day2 if day2 is not None else day1\n        return make_datetime(\n            int(year), MONTHS[month_name], int(day),\n            int(hour), int(minute), int(second)\n        )\n\n    return None\n\n\ndef main():\n    lines = sys.stdin.read().splitlines()\n    if not lines:\n        return\n\n    try:\n        now = int(lines[0])\n    except ValueError:\n        return\n\n    try:\n        current_year = datetime.datetime.fromtimestamp(\n            now, datetime.timezone.utc\n        ).year\n    except (ValueError, OverflowError, OSError):\n        current_year = 1970\n\n    output = []\n\n    for value in lines[1:]:\n        if value == \"\":\n            output.append(\"invalid\")\n            continue\n\n        if NUM_RE.match(value):\n            output.append(str(int(value)))\n            continue\n\n        dt = parse_http_date(value, current_year)\n        if dt is None:\n            output.append(\"invalid\")\n            continue\n\n        timestamp = calendar.timegm(dt.utctimetuple())\n        wait = timestamp - now\n        if wait < 0:\n            wait = 0\n\n        output.append(str(wait))\n\n    sys.stdout.write(\"\\n\".join(output))\n    if output:\n        sys.stdout.write(\"\\n\")\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    }
+   ]
+  },
+  {
+   "task": "rollback-order",
+   "attempt": 0,
+   "state": "done",
+   "tries": 1,
+   "reward": 1.0,
+   "reason": "passed",
+   "seconds": 0.4818279039999993,
+   "finished": 1798238478.2535944,
+   "answers": [
+    {
+     "solution.py": "import sys\nimport heapq\n\n\ndef main():\n    edges = set()\n    nodes = set()\n\n    for line in sys.stdin:\n        parts = line.split()\n        if len(parts) < 2:\n            continue\n\n        service, dependency = parts[0], parts[1]\n        nodes.add(service)\n        nodes.add(dependency)\n        edges.add((service, dependency))\n\n    adj = {node: [] for node in nodes}\n    indegree = {node: 0 for node in nodes}\n\n    for service, dependency in edges:\n        adj[service].append(dependency)\n        indegree[dependency] += 1\n\n    available = [node for node in nodes if indegree[node] == 0]\n    heapq.heapify(available)\n\n    order = []\n\n    while available:\n        service = heapq.heappop(available)\n        order.append(service)\n\n        for dependency in adj[service]:\n            indegree[dependency] -= 1\n            if indegree[dependency] == 0:\n                heapq.heappush(available, dependency)\n\n    if len(order) != len(nodes):\n        sys.stdout.write(\"cycle\\n\")\n    else:\n        sys.stdout.write(\"\\n\".join(order))\n        if order:\n            sys.stdout.write(\"\\n\")\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    }
+   ]
+  },
+  {
+   "task": "rollback-order",
+   "attempt": 1,
+   "state": "done",
+   "tries": 1,
+   "reward": 1.0,
+   "reason": "passed",
+   "seconds": 0.5742029730000127,
+   "finished": 1798238499.6397724,
+   "answers": [
+    {
+     "solution.py": "import sys\nimport heapq\nfrom collections import defaultdict\n\n\ndef main():\n    adj = defaultdict(set)\n    nodes = set()\n\n    for line in sys.stdin:\n        line = line.strip()\n        if not line:\n            continue\n\n        parts = line.split()\n        if len(parts) < 2:\n            continue\n\n        service, dependency = parts[0], parts[1]\n        nodes.add(service)\n        nodes.add(dependency)\n        adj[service].add(dependency)\n\n    indegree = {node: 0 for node in nodes}\n\n    for service in adj:\n        for dependency in adj[service]:\n            indegree[dependency] += 1\n\n    ready = [node for node in nodes if indegree[node] == 0]\n    heapq.heapify(ready)\n\n    order = []\n\n    while ready:\n        service = heapq.heappop(ready)\n        order.append(service)\n\n        for dependency in adj[service]:\n            indegree[dependency] -= 1\n            if indegree[dependency] == 0:\n                heapq.heappush(ready, dependency)\n\n    if len(order) != len(nodes):\n        print(\"cycle\")\n    else:\n        for service in order:\n            print(service)\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    }
+   ]
+  },
+  {
+   "task": "rollback-order",
+   "attempt": 2,
+   "state": "done",
+   "tries": 1,
+   "reward": 1.0,
+   "reason": "passed",
+   "seconds": 0.46102708099999745,
+   "finished": 1798238524.939584,
+   "answers": [
+    {
+     "solution.py": "import sys\nimport heapq\n\n\ndef main():\n    graph = {}\n    indegree = {}\n    nodes = set()\n\n    for line in sys.stdin:\n        parts = line.split()\n        if not parts:\n            continue\n\n        service, dependency = parts[0], parts[1]\n        nodes.add(service)\n        nodes.add(dependency)\n\n        graph.setdefault(service, []).append(dependency)\n        indegree.setdefault(service, 0)\n        indegree[dependency] = indegree.get(dependency, 0) + 1\n\n    for node in nodes:\n        graph.setdefault(node, [])\n        indegree.setdefault(node, 0)\n\n    heap = [node for node in nodes if indegree[node] == 0]\n    heapq.heapify(heap)\n\n    result = []\n\n    while heap:\n        node = heapq.heappop(heap)\n        result.append(node)\n\n        for dependency in graph[node]:\n            indegree[dependency] -= 1\n            if indegree[dependency] == 0:\n                heapq.heappush(heap, dependency)\n\n    if len(result) != len(nodes):\n        print(\"cycle\")\n    else:\n        sys.stdout.write(\"\\n\".join(result))\n        if result:\n            sys.stdout.write(\"\\n\")\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    }
+   ]
+  },
+  {
+   "task": "rollback-order",
+   "attempt": 3,
+   "state": "done",
+   "tries": 1,
+   "reward": 1.0,
+   "reason": "passed",
+   "seconds": 0.5836916320000114,
+   "finished": 1798238543.8955445,
+   "answers": [
+    {
+     "solution.py": "import sys\nimport heapq\nfrom collections import defaultdict\n\n\ndef main():\n    graph = defaultdict(set)\n    indegree = {}\n\n    for line in sys.stdin:\n        line = line.strip()\n        if not line:\n            continue\n\n        parts = line.split()\n        if len(parts) < 2:\n            continue\n\n        service, dependency = parts[0], parts[1]\n\n        if service not in indegree:\n            indegree[service] = 0\n        if dependency not in indegree:\n            indegree[dependency] = 0\n\n        if dependency not in graph[service]:\n            graph[service].add(dependency)\n            indegree[dependency] += 1\n\n    if not indegree:\n        return\n\n    available = [node for node, degree in indegree.items() if degree == 0]\n    heapq.heapify(available)\n\n    order = []\n\n    while available:\n        service = heapq.heappop(available)\n        order.append(service)\n\n        for dependency in sorted(graph[service]):\n            indegree[dependency] -= 1\n            if indegree[dependency] == 0:\n                heapq.heappush(available, dependency)\n\n    if len(order) != len(indegree):\n        print(\"cycle\")\n    else:\n        sys.stdout.write(\"\\n\".join(order))\n        if order:\n            sys.stdout.write(\"\\n\")\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    }
+   ]
+  },
+  {
+   "task": "rollback-order",
+   "attempt": 4,
+   "state": "done",
+   "tries": 1,
+   "reward": 1.0,
+   "reason": "passed",
+   "seconds": 0.4877013210000314,
+   "finished": 1798238563.8964007,
+   "answers": [
+    {
+     "solution.py": "import sys\nimport heapq\n\ndef main():\n    nodes = set()\n    edges = set()\n\n    for line in sys.stdin:\n        parts = line.split()\n        if len(parts) < 2:\n            continue\n        service, dependency = parts[0], parts[1]\n        nodes.add(service)\n        nodes.add(dependency)\n        edges.add((service, dependency))\n\n    adjacency = {node: [] for node in nodes}\n    indegree = {node: 0 for node in nodes}\n\n    for service, dependency in edges:\n        adjacency[service].append(dependency)\n        indegree[dependency] += 1\n\n    heap = [node for node in nodes if indegree[node] == 0]\n    heapq.heapify(heap)\n\n    order = []\n\n    while heap:\n        service = heapq.heappop(heap)\n        order.append(service)\n\n        for dependency in adjacency[service]:\n            indegree[dependency] -= 1\n            if indegree[dependency] == 0:\n                heapq.heappush(heap, dependency)\n\n    if len(order) != len(nodes):\n        sys.stdout.write(\"cycle\\n\")\n    else:\n        if order:\n            sys.stdout.write(\"\\n\".join(order) + \"\\n\")\n\nif __name__ == \"__main__\":\n    main()\n"
+    }
+   ]
+  },
+  {
+   "task": "sol-amounts",
+   "attempt": 0,
+   "state": "done",
+   "tries": 1,
+   "reward": 1.0,
+   "reason": "passed",
+   "seconds": 0.41855671900000857,
+   "finished": 1798238478.7526267,
+   "answers": [
+    {
+     "solution.py": "import sys\n\nSCALE = 1_000_000_000\ntotal = 0\n\nfor raw in sys.stdin.buffer.read().split():\n    s = raw.decode()\n\n    sign = 1\n    if s[0] == '-':\n        sign = -1\n        s = s[1:]\n    elif s[0] == '+':\n        s = s[1:]\n\n    if '.' in s:\n        whole, frac = s.split('.', 1)\n    else:\n        whole, frac = s, ''\n\n    whole_value = int(whole) if whole else 0\n    frac = (frac + '000000000')[:9]\n    frac_value = int(frac) if frac else 0\n\n    total += sign * (whole_value * SCALE + frac_value)\n\nprint(total)\n"
+    }
+   ]
+  },
+  {
+   "task": "sol-amounts",
+   "attempt": 1,
+   "state": "done",
+   "tries": 1,
+   "reward": 1.0,
+   "reason": "passed",
+   "seconds": 0.4407278069999734,
+   "finished": 1798238505.4506242,
+   "answers": [
+    {
+     "solution.py": "import sys\n\nLAMPORTS_PER_SOL = 1_000_000_000\n\n\ndef to_lamports(amount: str) -> int:\n    s = amount.strip()\n    if not s:\n        return 0\n\n    sign = 1\n    if s[0] == '-':\n        sign = -1\n        s = s[1:]\n    elif s[0] == '+':\n        s = s[1:]\n\n    if '.' in s:\n        whole, fraction = s.split('.', 1)\n    else:\n        whole, fraction = s, ''\n\n    if not whole:\n        whole = '0'\n\n    fraction = (fraction + '000000000')[:9]\n\n    return sign * (int(whole) * LAMPORTS_PER_SOL + int(fraction))\n\n\ndef main() -> None:\n    total = 0\n    for line in sys.stdin:\n        total += to_lamports(line)\n\n    print(total)\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    }
+   ]
+  },
+  {
+   "task": "sol-amounts",
+   "attempt": 2,
+   "state": "done",
+   "tries": 1,
+   "reward": 1.0,
+   "reason": "passed",
+   "seconds": 0.4422285839999631,
+   "finished": 1798238530.0874374,
+   "answers": [
+    {
+     "solution.py": "import sys\n\nSCALE = 1_000_000_000\n\n\ndef to_lamports(token: str) -> int:\n    sign = 1\n\n    if token.startswith(\"-\"):\n        sign = -1\n        token = token[1:]\n    elif token.startswith(\"+\"):\n        token = token[1:]\n\n    if \".\" in token:\n        whole, frac = token.split(\".\", 1)\n    else:\n        whole, frac = token, \"\"\n\n    if whole == \"\":\n        whole = \"0\"\n\n    frac = frac.ljust(9, \"0\")\n\n    return sign * (int(whole) * SCALE + int(frac))\n\n\ndef main() -> None:\n    total = 0\n\n    for line in sys.stdin:\n        token = line.strip()\n        if token:\n            total += to_lamports(token)\n\n    print(total)\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    }
+   ]
+  },
+  {
+   "task": "sol-amounts",
+   "attempt": 3,
+   "state": "done",
+   "tries": 1,
+   "reward": 1.0,
+   "reason": "passed",
+   "seconds": 0.4277423099999851,
+   "finished": 1798238548.6365654,
+   "answers": [
+    {
+     "solution.py": "import sys\n\ndef to_lamports(s: str) -> int:\n    sign = 1\n    if s[0] == '-':\n        sign = -1\n        s = s[1:]\n    elif s[0] == '+':\n        s = s[1:]\n\n    if '.' in s:\n        whole, frac = s.split('.', 1)\n    else:\n        whole, frac = s, ''\n\n    if whole == '':\n        whole = '0'\n\n    frac = frac.ljust(9, '0')\n    return sign * (int(whole) * 1_000_000_000 + int(frac))\n\ntotal = 0\n\nfor line in sys.stdin:\n    s = line.strip()\n    if s:\n        total += to_lamports(s)\n\nprint(total)\n"
+    }
+   ]
+  },
+  {
+   "task": "sol-amounts",
+   "attempt": 4,
+   "state": "done",
+   "tries": 1,
+   "reward": 1.0,
+   "reason": "passed",
+   "seconds": 0.44793937800000094,
+   "finished": 1798238567.5168977,
+   "answers": [
+    {
+     "solution.py": "import sys\n\n\ndef to_lamports(amount: str) -> int:\n    amount = amount.strip()\n    if not amount:\n        return 0\n\n    sign = 1\n    if amount[0] in \"+-\":\n        if amount[0] == \"-\":\n            sign = -1\n        amount = amount[1:]\n\n    if \".\" in amount:\n        whole, frac = amount.split(\".\", 1)\n    else:\n        whole, frac = amount, \"\"\n\n    if whole == \"\":\n        whole = \"0\"\n\n    frac = (frac + \"000000000\")[:9]\n\n    return sign * (int(whole) * 1_000_000_000 + int(frac))\n\n\ndef main() -> None:\n    total = 0\n\n    for line in sys.stdin:\n        total += to_lamports(line)\n\n    print(total)\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    }
+   ]
+  },
+  {
+   "task": "window-limit",
+   "attempt": 0,
+   "state": "done",
+   "tries": 1,
+   "reward": 1.0,
+   "reason": "passed",
+   "seconds": 0.45748876700000096,
+   "finished": 1798238485.4777865,
+   "answers": [
+    {
+     "solution.py": "import sys\nfrom collections import defaultdict, deque\n\n\ndef main() -> None:\n    data = sys.stdin.buffer\n\n    first = data.readline().split()\n    if not first:\n        return\n\n    limit = int(first[0])\n    window = int(first[1])\n\n    allowed = defaultdict(deque)\n    output = []\n\n    for line in data:\n        parts = line.split()\n        if len(parts) < 2:\n            continue\n\n        time = int(parts[0])\n        key = parts[1]\n\n        q = allowed[key]\n        threshold = time - window\n\n        while q and q[0] <= threshold:\n            q.popleft()\n\n        if len(q) < limit:\n            q.append(time)\n            output.append(\"allow\")\n        else:\n            output.append(\"deny\")\n\n    sys.stdout.write(\"\\n\".join(output))\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    }
+   ]
+  },
+  {
+   "task": "window-limit",
+   "attempt": 1,
+   "state": "done",
+   "tries": 1,
+   "reward": 1.0,
+   "reason": "passed",
+   "seconds": 0.520838187000038,
+   "finished": 1798238509.5108953,
+   "answers": [
+    {
+     "solution.py": "import sys\nfrom collections import defaultdict, deque\n\n\ndef main():\n    input_stream = sys.stdin.buffer\n\n    first = input_stream.readline().split()\n    if not first:\n        return\n\n    limit = int(first[0])\n    window = int(first[1])\n\n    allowed_by_key = defaultdict(deque)\n    output = []\n\n    for line in input_stream:\n        parts = line.split()\n        if not parts:\n            continue\n\n        time = int(parts[0])\n        key = parts[1]\n\n        requests = allowed_by_key[key]\n        cutoff = time - window\n\n        while requests and requests[0] <= cutoff:\n            requests.popleft()\n\n        if len(requests) < limit:\n            requests.append(time)\n            output.append(\"allow\")\n        else:\n            output.append(\"deny\")\n\n    sys.stdout.write(\"\\n\".join(output))\n    if output:\n        sys.stdout.write(\"\\n\")\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    }
+   ]
+  },
+  {
+   "task": "window-limit",
+   "attempt": 2,
+   "state": "done",
+   "tries": 1,
+   "reward": 1.0,
+   "reason": "passed",
+   "seconds": 0.4997307840000076,
+   "finished": 1798238534.6870058,
+   "answers": [
+    {
+     "solution.py": "import sys\nfrom collections import defaultdict, deque\n\n\ndef main():\n    first = sys.stdin.buffer.readline().split()\n    if not first:\n        return\n\n    limit = int(first[0])\n    window = int(first[1])\n\n    allowed = defaultdict(deque)\n    output = []\n\n    for line in sys.stdin.buffer:\n        parts = line.split()\n        if len(parts) < 2:\n            continue\n\n        time = int(parts[0])\n        key = parts[1]\n\n        requests = allowed[key]\n        cutoff = time - window\n\n        while requests and requests[0] <= cutoff:\n            requests.popleft()\n\n        if len(requests) < limit:\n            requests.append(time)\n            output.append(\"allow\\n\")\n        else:\n            output.append(\"deny\\n\")\n\n    sys.stdout.write(\"\".join(output))\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    }
+   ]
+  },
+  {
+   "task": "window-limit",
+   "attempt": 3,
+   "state": "done",
+   "tries": 1,
+   "reward": 1.0,
+   "reason": "passed",
+   "seconds": 0.47488225299997566,
+   "finished": 1798238553.8177388,
+   "answers": [
+    {
+     "solution.py": "import sys\nfrom collections import defaultdict, deque\n\n\ndef main():\n    data = sys.stdin.buffer.read().split()\n    if not data:\n        return\n\n    limit = int(data[0])\n    window = int(data[1])\n\n    allowed = defaultdict(deque)\n    output = []\n\n    i = 2\n    while i < len(data):\n        time = int(data[i])\n        key = data[i + 1]\n        i += 2\n\n        queue = allowed[key]\n        cutoff = time - window\n\n        while queue and queue[0] <= cutoff:\n            queue.popleft()\n\n        if len(queue) < limit:\n            queue.append(time)\n            output.append(\"allow\")\n        else:\n            output.append(\"deny\")\n\n    sys.stdout.write(\"\\n\".join(output))\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    }
+   ]
+  },
+  {
+   "task": "window-limit",
+   "attempt": 4,
+   "state": "done",
+   "tries": 1,
+   "reward": 1.0,
+   "reason": "passed",
+   "seconds": 0.47098408400000835,
+   "finished": 1798238578.3026798,
+   "answers": [
+    {
+     "solution.py": "import sys\nfrom collections import deque\n\n\ndef main():\n    first = sys.stdin.buffer.readline().split()\n    if len(first) < 2:\n        return\n\n    limit = int(first[0])\n    window = int(first[1])\n\n    allowed_by_key = {}\n    output = []\n\n    for line in sys.stdin.buffer:\n        line = line.rstrip(b\"\\r\\n\")\n        if not line:\n            continue\n\n        parts = line.split(maxsplit=1)\n        if len(parts) < 2:\n            continue\n\n        time = int(parts[0])\n        key = parts[1]\n\n        queue = allowed_by_key.get(key)\n        if queue is None:\n            queue = deque()\n            allowed_by_key[key] = queue\n\n        cutoff = time - window\n        while queue and queue[0] <= cutoff:\n            queue.popleft()\n\n        if len(queue) < limit:\n            queue.append(time)\n            output.append(\"allow\")\n        else:\n            output.append(\"deny\")\n\n    if output:\n        sys.stdout.write(\"\\n\".join(output))\n        sys.stdout.write(\"\\n\")\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    }
+   ]
+  }
+ ]
+}

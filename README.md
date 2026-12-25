@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="#a-real-run">A real run</a> ·
+  <a href="#real-runs">Real runs</a> ·
   <a href="#try-it">Try it</a> ·
   <a href="#commands">Commands</a> ·
   <a href="#suites">Suites</a> ·
@@ -38,7 +38,9 @@ Some tasks ask for a proof. A Lean file can compile without an error and prove n
 
 Tasks use [Harbor](https://www.harborframework.com/docs/tasks)'s folder format. An answer can be one file or several, in one step or many, with services beside it if the task needs them. [How to write one](#writing-a-task)
 
-## A real run
+## Real runs
+
+### Qwen3 8B and Qwen3.5 9B on GitHub's free machine
 
 The numbers in the banner come from [this run](https://github.com/captainbishop/holdout/actions/runs/51807026234). It gave Qwen3 8B and Qwen3.5 9B five attempts at each task in `suites/starter`. Both were 4-bit versions with thinking turned off, running in llama.cpp on the free machine GitHub gives public repositories, which has four CPUs and no GPU. It took 67 minutes.
 
@@ -54,15 +56,33 @@ The numbers in the banner come from [this run](https://github.com/captainbishop/
 
 The gate lets the new model through because it still passes `merge-slots`, the one task the old model always passed. A single failure there would have blocked it. Neither model solved `retry-after`: the task gives the current time on its first line, and nine of the ten answers read the computer's clock instead.
 
-`results/` holds both runs with every answer in them, so you can check the table yourself:
+### DeepSeek V4.1 Flash 1017 and 1214 on Fireworks
+
+[This run](https://github.com/captainbishop/holdout/actions/runs/51858894776) gave the same tasks to DeepSeek V4.1 Flash 1017 and the newer, cheaper 1214, with five attempts each at Fireworks' default temperature. It took under four minutes.
+
+| Task | 1017 | 1214 |
+| --- | --- | --- |
+| `base58-check` | 5/5 | 5/5 |
+| `merge-slots` | 5/5 | 5/5 |
+| `retry-after` | 4/5 | 4/5 |
+| `rollback-order` | 5/5 | 5/5 |
+| `sol-amounts` | 5/5 | 5/5 |
+| `window-limit` | 5/5 | 5/5 |
+| Average | 97% | 97% |
+
+The gate lets 1214 through because it passed every attempt at the five tasks 1017 always passed. Each model missed `retry-after` once: 1017 used up its 16,384 tokens before it finished, and 1214 printed `007` where the answer was `7`. That doesn't show the two are equally good. With only six tasks and no change on any of them, the 95% interval still runs from -46% to +46%.
+
+### Check the results
+
+`results/` holds every answer from both runs, so you can check the tables yourself:
 
 ```bash
-holdout gate results/qwen3-8b.json results/qwen3.5-9b.json    # compare the two runs
+holdout gate results/qwen3-8b.json results/qwen3.5-9b.json    # compare two models
 holdout verify suites/starter results/qwen3.5-9b.json         # grade the answers again
 gh attestation verify results/qwen3.5-9b.json --repo captainbishop/holdout
 ```
 
-The last command checks GitHub's signature, which shows that the file came out of a workflow in this repository and hasn't been edited since. The tests check both signatures and grade all 60 answers again on every push.
+The last command checks GitHub's signature, which shows that the file came out of a workflow in this repository and hasn't been edited since. The tests check all four signatures and grade all 120 attempts again on every push.
 
 ## Try it
 
