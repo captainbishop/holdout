@@ -292,6 +292,7 @@ def test_a_saved_run_needs_no_server(server, workers, tmp_path):
     assert "SHIP" in call(alone, "gate", str(path.parent), str(path.parent))[0]
     assert "different suites" in call(alone, "gate", str(path.parent), str(path))[0]
     saved["jobs"][3]["answers"], saved["jobs"][4]["reward"] = [{"solution.py": "print('wrong')"}], 0
+    saved["jobs"][5] |= {"answers": None, "reward": 0, "reason": "sandbox died"}
     path.write_text(json.dumps(saved))
     out, code = call(alone, "verify", str(SUITE), str(path))
     assert code == 1

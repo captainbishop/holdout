@@ -206,7 +206,8 @@ def cmd_verify(args) -> int:
         raise SystemExit(f"{args.suite} has changed since this run")
 
     def regrade(job: dict) -> float:
-        answers = iter(job["answers"])
+        # A job whose sandbox kept dying has no answers saved.
+        answers = iter(job["answers"] or [])
         return attempt(suite[job["task"]], lambda step, files: next(answers, {})).reward
 
     with ThreadPoolExecutor(args.slots) as pool:
