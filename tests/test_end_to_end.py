@@ -1,3 +1,4 @@
+import json
 import os
 import re
 import shutil
@@ -269,6 +270,33 @@ def test_the_gate_holds_back_a_regression(server, workers, tmp_path):
     assert code == 1
     assert "rollback-order  100% to 0%" in out and "HOLD: 1 regression" in out
     assert call(server, "gate", good, good)[1] == 0
+
+
+def test_a_saved_run_needs_no_server(server, workers, tmp_path):
+    out, _ = call(server, "run", str(SUITE), "--name", "reference", "--attempts", "2")
+    path = tmp_path / "reference.json"
+    assert call(server, "save", re.search(r"Run (\w+)", out)[1], str(path))[1] == 0
+    alone = {"HOLDOUT_URL": "http://127.0.0.1:1"}
+    assert call(alone, "show", str(path))[0].strip() in out
+    assert "SHIP" in call(alone, "gate", str(path), str(path))[0]
+    assert call(alone, "verify", str(SUITE), str(path)) == ("12 of 12 scores match\n", 0)
+
+    saved = json.loads(path.read_text())
+    saved["jobs"][3]["answers"], saved["jobs"][4]["reward"] = [{"solution.py": "print('wrong')"}], 0
+    path.write_text(json.dumps(saved))
+    out, code = call(alone, "verify", str(SUITE), str(path))
+    assert code == 1
+    assert "merge-slots #1  scored 1, now scores 0\n  retry-after #0  scored 0, now scores 1\n10 of 12 scores match" in out
+
+    path.write_text(json.dumps(saved | {"suite": "another version"}))
+    assert "has changed since this run" in call(alone, "verify", str(SUITE), str(path))[0]
+
+
+def test_a_run_is_not_saved_before_it_finishes(server, tmp_path):
+    run = queue(Client(server["HOLDOUT_URL"], "secret"), "")
+    out, code = call(server, "save", run, str(tmp_path / "early.json"))
+    assert code == 1 and "this run is incomplete: 1 queued" in out
+    assert not (tmp_path / "early.json").exists()
 
 
 def test_a_worker_can_use_its_own_token(server):

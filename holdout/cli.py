@@ -1,11 +1,13 @@
 from __future__ import annotations
 
 import argparse
+import json
 import logging
 import os
 import secrets
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from . import sandbox, server, stats, tasks, worker
@@ -75,6 +77,11 @@ def follow(client: Client, run: str) -> dict:
         time.sleep(0.25)
 
 
+def find(client: Client, run: str) -> dict:
+    """Read a run from a file that `holdout save` wrote, or ask the server for it."""
+    return json.loads(Path(run).read_text()) if Path(run).is_file() else client.get(f"/runs/{run}")
+
+
 def read_answers(folder: Path, task: tasks.Task) -> list[Answer]:
     """Read one attempt at a task from FOLDER/<task>/, laid out like /app.
 
@@ -136,7 +143,7 @@ def cmd_run(args) -> int:
 
 
 def cmd_show(args) -> int:
-    show(args.client.get(f"/runs/{args.id}"))
+    show(find(args.client, args.id))
     return 0
 
 
@@ -158,7 +165,7 @@ def cmd_list(args) -> int:
 
 
 def cmd_gate(args) -> int:
-    v = stats.compare(args.client.get(f"/runs/{args.baseline}"), args.client.get(f"/runs/{args.candidate}"))
+    v = stats.compare(find(args.client, args.baseline), find(args.client, args.candidate))
     print(f"Baseline   {pct(v.base)}\nCandidate  {pct(v.candidate)}\nChange     {v.change:+.0%} (95% interval {v.low:+.0%} to {v.high:+.0%})")
     for title, rows in (("Regressions", v.regressions), ("Improved", v.fixes)):
         if rows:
@@ -167,6 +174,38 @@ def cmd_gate(args) -> int:
                 print(f"  {task}  {pct(before)} to {pct(after)}")
     print("\nSHIP" if v.ship else "\nHOLD: " + "; ".join(v.blockers))
     return 0 if v.ship else 1
+
+
+def cmd_save(args) -> int:
+    """Write a finished run to a file, with every answer in it."""
+    run = args.client.get(f"/runs/{args.id}")
+    if issues := stats.problems(run):
+        raise SystemExit("this run is incomplete: " + ", ".join(issues))
+    for job in run["jobs"]:
+        job["answers"] = args.client.get(f"/runs/{args.id}/answers/{job['task']}/{job['attempt']}")
+        # These two only mean something to the server the run came from.
+        del job["id"], job["worker"]
+    Path(args.file).write_text(json.dumps(run, indent=1) + "\n")
+    return 0
+
+
+def cmd_verify(args) -> int:
+    """Grade the answers in a saved run again, and exit 1 if any score is different."""
+    run, suite = json.loads(Path(args.file).read_text()), tasks.suite(args.suite)
+    if run["suite"] != tasks.digest(Path(args.suite).resolve()):
+        raise SystemExit(f"{args.suite} has changed since this run")
+
+    def regrade(job: dict) -> float:
+        answers = iter(job["answers"])
+        return attempt(suite[job["task"]], lambda step, files: next(answers, {})).reward
+
+    with ThreadPoolExecutor(args.slots) as pool:
+        rewards = list(pool.map(regrade, run["jobs"]))
+    different = [(job, reward) for job, reward in zip(run["jobs"], rewards) if reward != job["reward"]]
+    for job, reward in different:
+        print(f"  {job['task']} #{job['attempt']}  scored {job['reward']:g}, now scores {reward:g}")
+    print(f"{len(rewards) - len(different)} of {len(rewards)} scores match")
+    return 1 if different else 0
 
 
 def cmd_token(args) -> int:
@@ -236,6 +275,14 @@ def main(argv: list[str] | None = None) -> int:
     p = add("gate", cmd_gate, "compare two runs and exit 1 if the candidate shouldn't ship")
     p.add_argument("baseline")
     p.add_argument("candidate")
+    p = add("save", cmd_save, "write a finished run to a file that show, gate and verify can read")
+    p.add_argument("id")
+    p.add_argument("file")
+    p = add("verify", cmd_verify, "grade a saved run's answers again and exit 1 if any score is different")
+    p.add_argument("suite")
+    p.add_argument("file")
+    p.add_argument("--slots", type=int, default=os.cpu_count() or 1, help="answers to grade at once")
+    p.add_argument("--runtime", help="container runtime; the default is gVisor (runsc) if Docker has it")
     p = add("token", cmd_token, "give a worker its own token, or take it away")
     p.add_argument("action", choices=("add", "list", "remove"))
     p.add_argument("name", nargs="?")
