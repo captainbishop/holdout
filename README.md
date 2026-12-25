@@ -57,6 +57,8 @@ holdout gate <baseline run> <candidate run>
 
 The default API is Fireworks. To use another, set `HOLDOUT_MODEL_URL` on the worker. When the API is busy, the worker waits and asks again for up to ten minutes. A model gets up to 16,384 tokens for each reply, thinking included. If it runs out, the answer scores zero and `holdout show` says why. To give it more, use `--max-tokens`.
 
+To try it without an API key, fork this repository and start the `gate` workflow from the Actions tab. It runs two open models, Qwen3 8B and Qwen3.5 9B, on the free machine GitHub gives public repositories, and compares them on `suites/starter`.
+
 To grade files you already have, put them in a folder, name each one after its task, such as `merge-slots.py`, and pass the folder with `--submissions`. A task with several files gets a subfolder instead, laid out like `/app`, and a task with steps has one of those for each step. Every folder you pass is one attempt.
 
 ## Commands
