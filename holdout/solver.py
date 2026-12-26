@@ -129,7 +129,10 @@ class Model:
         if ended == "length":
             raise NoAnswer("reply cut off at the token limit")
         self.messages.append({"role": "assistant", "content": reply})
-        return extract(reply, step.submission)
+        answer = extract(reply, step.submission)
+        if not any(text.strip() for text in answer.values()):
+            raise NoAnswer("no answer in the reply")
+        return answer
 
 
 def solver(task: Task, job: dict, cancelled: threading.Event) -> Solver:

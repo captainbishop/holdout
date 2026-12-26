@@ -13,7 +13,7 @@ from model_api import serve, stream
 
 from holdout import cli, sandbox, worker
 from holdout.client import Client
-from holdout.grade import Grade
+from holdout.grade import Grade, NoAnswer, attempt, reference
 from holdout.tasks import digest, suite
 
 ROOT = Path(__file__).parent.parent
@@ -300,6 +300,24 @@ def test_a_saved_run_needs_no_server(server, workers, tmp_path):
 
     path.write_text(json.dumps(saved | {"suite": "another version"}))
     assert "has changed since this run" in call(alone, "verify", str(SUITE), str(path))[0]
+
+
+def test_an_attempt_the_model_gave_up_on_is_graded_the_same_again(tmp_path, capsys):
+    """The model answers the first of three steps, then runs out of tokens."""
+    projects = ROOT / "suites" / "projects"
+    task = suite(projects)["event-log"]
+
+    def gives_up(step, files):
+        if files:
+            raise NoAnswer("reply cut off at the token limit")
+        return reference(task, step, files)
+
+    grade = attempt(task, gives_up)
+    job = {"task": task.name, "attempt": 0, "state": "done", "reward": grade.reward, "answers": grade.answers}
+    path = tmp_path / "projects.json"
+    path.write_text(json.dumps({"suite": digest(projects), "jobs": [job]}))
+    assert cli.main(["verify", str(projects), str(path)]) == 0
+    assert capsys.readouterr().out == "1 of 1 scores match\n"
 
 
 def test_a_run_is_not_saved_before_it_finishes(server, tmp_path):

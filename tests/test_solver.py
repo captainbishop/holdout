@@ -12,6 +12,7 @@ from holdout.grade import attempt
 SUITES = Path(__file__).parent.parent / "suites"
 TASK = tasks.load(SUITES / "starter" / "merge-slots")
 STEPS = tasks.load(SUITES / "projects" / "event-log")
+SPLIT = tasks.load(SUITES / "projects" / "split-bill")
 
 
 @pytest.fixture
@@ -89,6 +90,13 @@ def test_a_reply_cut_off_at_the_limit_scores_zero_and_says_why(model):
     grade = attempt(TASK, answer)
     assert (grade.reward, grade.reason) == (0, "reply cut off at the token limit")
     assert answer.tokens == [4, 5]
+
+
+@pytest.mark.parametrize("task,reply", [(TASK, " "), (TASK, "```python\n```"), (SPLIT, "I can't do that.")])
+def test_a_reply_with_no_answer_scores_zero_and_says_why(model, task, reply):
+    model.replies[:] = [(200, {}, stream(reply))]
+    grade = attempt(task, ask(task))
+    assert (grade.reward, grade.reason) == (0, "no answer in the reply")
 
 
 def test_an_api_with_its_own_name_for_the_limit_is_asked_again(model):

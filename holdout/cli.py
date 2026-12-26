@@ -12,7 +12,7 @@ from pathlib import Path
 
 from . import sandbox, server, stats, tasks, worker
 from .client import Client
-from .grade import Answer, attempt, reference
+from .grade import Answer, NoAnswer, attempt, reference
 from .store import Store
 
 
@@ -208,7 +208,14 @@ def cmd_verify(args) -> int:
     def regrade(job: dict) -> float:
         # A job whose sandbox kept dying has no answers saved.
         answers = iter(job["answers"] or [])
-        return attempt(suite[job["task"]], lambda step, files: next(answers, {})).reward
+
+        def saved(step: tasks.Step, files: Answer) -> Answer:
+            # Nothing saved for a step means the model gave no answer, and that ended the attempt.
+            if answer := next(answers, None):
+                return answer
+            raise NoAnswer("no answer was saved")
+
+        return attempt(suite[job["task"]], saved).reward
 
     with ThreadPoolExecutor(args.slots) as pool:
         rewards = list(pool.map(regrade, run["jobs"]))
