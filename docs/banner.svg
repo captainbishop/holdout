@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1440" height="432" viewBox="0 0 1440 432" role="img" aria-labelledby="title description">
   <title id="title">Holdout</title>
-  <desc id="description">A release gate comparing two models on six tasks. Qwen3.5 9B averages 63% against 17% for Qwen3 8B. It can ship because it still passes the one task the older model always passed.</desc>
+  <desc id="description">A release gate comparing two models on 14 tasks. DeepSeek V4.1 Flash 1214 averages 71% against 77% for 1017. The gate holds it back because it failed two tasks the older model always passed.</desc>
   <defs>
     <rect id="cell" width="16" height="16" rx="4"/>
     <rect id="empty" x=".75" y=".75" width="14.5" height="14.5" rx="3.5" fill="none" stroke="#52525b" stroke-width="1.5"/>
@@ -32,70 +32,63 @@
   <rect x="632" y="34" width="752" height="364" rx="14" fill="#0b0b0f" stroke="#fff" stroke-opacity=".11"/>
   <path d="M632 76h752M632 350h752" stroke="#fff" stroke-opacity=".08"/>
   <g font-family="'IBM Plex Mono', Consolas, ui-monospace, monospace">
-    <text x="660" y="60" font-size="13" fill="#a1a1aa">holdout gate results/qwen3-8b.json results/qwen3.5-9b.json</text>
-    <rect x="1190" y="42" width="170" height="26" rx="13" fill="#0b241b" stroke="#34a77f" stroke-opacity=".5"/>
-    <text x="1275" y="59.5" font-size="12.5" font-weight="600" fill="#6ee7b7" text-anchor="middle">SHIP</text>
+    <text x="660" y="60" font-size="13" fill="#a1a1aa">holdout gate deepseek-v4p1-flash-1017 deepseek-v4p1-flash-1214</text>
+    <rect x="1190" y="42" width="170" height="26" rx="13" fill="#241b0b" stroke="#f59e0b" stroke-opacity=".5"/>
+    <text x="1275" y="59.5" font-size="12.5" font-weight="600" fill="#fcd34d" text-anchor="middle">HOLD: 2 regressions</text>
     <g font-size="11" letter-spacing=".6" fill="#7c7c87">
-      <text x="660" y="106">TASK</text><text x="862" y="106">QWEN3 8B</text><text x="1034" y="106">QWEN3.5 9B</text><text x="1360" y="106" text-anchor="end">PASS RATE</text>
+      <text x="660" y="106">TASK</text><text x="862" y="106">V4.1 FLASH 1017</text><text x="1034" y="106">V4.1 FLASH 1214</text><text x="1360" y="106" text-anchor="end">PASS RATE</text>
     </g>
-    <text x="660" y="139" font-size="14" fill="#d4d4d8">base58-check</text>
-    <use href="#empty" x="862" y="126"/>
-    <use href="#empty" x="886" y="126"/>
-    <use href="#empty" x="910" y="126"/>
-    <use href="#empty" x="934" y="126"/>
-    <use href="#empty" x="958" y="126"/>
-    <g fill="#34a77f"><use href="#cell" x="1082" y="126"/><use href="#cell" x="1106" y="126"/><use href="#cell" x="1130" y="126"/></g>
-    <use href="#empty" x="1034" y="126"/>
-    <use href="#empty" x="1058" y="126"/>
-    <text x="1360" y="139" font-size="13" text-anchor="end" fill="#6ee7b7">0% to 60%</text>
-    <text x="660" y="175" font-size="14" fill="#d4d4d8">merge-slots</text>
-    <g fill="#8e8e99"><use href="#cell" x="862" y="162"/><use href="#cell" x="886" y="162"/><use href="#cell" x="910" y="162"/><use href="#cell" x="934" y="162"/><use href="#cell" x="958" y="162"/></g>
-    <g fill="#34a77f"><use href="#cell" x="1034" y="162"/><use href="#cell" x="1058" y="162"/><use href="#cell" x="1082" y="162"/><use href="#cell" x="1106" y="162"/><use href="#cell" x="1130" y="162"/></g>
-    <text x="1360" y="175" font-size="13" text-anchor="end" fill="#8b8b96">100%</text>
-    <text x="660" y="211" font-size="14" fill="#d4d4d8">retry-after</text>
-    <use href="#empty" x="862" y="198"/>
-    <use href="#empty" x="886" y="198"/>
-    <use href="#empty" x="910" y="198"/>
-    <use href="#empty" x="934" y="198"/>
+    <rect x="644" y="117" width="728" height="34" rx="8" fill="#f59e0b" fill-opacity=".09" stroke="#f59e0b" stroke-opacity=".38"/>
+    <text x="660" y="139" font-size="14" fill="#fcd34d">event-log</text>
+    <g fill="#8e8e99"><use href="#cell" x="862" y="126"/><use href="#cell" x="886" y="126"/><use href="#cell" x="910" y="126"/><use href="#cell" x="934" y="126"/><use href="#cell" x="958" y="126"/></g>
+    <g fill="#34a77f"><use href="#cell" x="1034" y="126"/><use href="#cell" x="1082" y="126"/><use href="#cell" x="1106" y="126"/><use href="#cell" x="1130" y="126"/></g>
+    <use href="#cell" x="1058" y="126" fill="#f59e0b"/>
+    <text x="1360" y="139" font-size="13" text-anchor="end" fill="#fcd34d">100% to 80%</text>
+    <text x="660" y="175" font-size="14" fill="#d4d4d8">fee-split</text>
+    <use href="#empty" x="862" y="162"/>
+    <use href="#empty" x="886" y="162"/>
+    <use href="#empty" x="910" y="162"/>
+    <use href="#empty" x="934" y="162"/>
+    <use href="#empty" x="958" y="162"/>
+    <g fill="#34a77f"><use href="#cell" x="1058" y="162"/><use href="#cell" x="1130" y="162"/></g>
+    <use href="#empty" x="1034" y="162"/>
+    <use href="#empty" x="1082" y="162"/>
+    <use href="#empty" x="1106" y="162"/>
+    <text x="1360" y="175" font-size="13" text-anchor="end" fill="#6ee7b7">0% to 40%</text>
+    <text x="660" y="211" font-size="14" fill="#d4d4d8">run-length</text>
+    <g fill="#8e8e99"><use href="#cell" x="862" y="198"/><use href="#cell" x="886" y="198"/><use href="#cell" x="910" y="198"/><use href="#cell" x="934" y="198"/></g>
     <use href="#empty" x="958" y="198"/>
+    <g fill="#34a77f"><use href="#cell" x="1082" y="198"/></g>
     <use href="#empty" x="1034" y="198"/>
     <use href="#empty" x="1058" y="198"/>
-    <use href="#empty" x="1082" y="198"/>
     <use href="#empty" x="1106" y="198"/>
     <use href="#empty" x="1130" y="198"/>
-    <text x="1360" y="211" font-size="13" text-anchor="end" fill="#8b8b96">0%</text>
-    <text x="660" y="247" font-size="14" fill="#d4d4d8">rollback-order</text>
+    <text x="1360" y="211" font-size="13" text-anchor="end" fill="#8b8b96">80% to 20%</text>
+    <text x="660" y="247" font-size="14" fill="#d4d4d8">stale-worker</text>
+    <g fill="#8e8e99"><use href="#cell" x="910" y="234"/></g>
     <use href="#empty" x="862" y="234"/>
     <use href="#empty" x="886" y="234"/>
-    <use href="#empty" x="910" y="234"/>
     <use href="#empty" x="934" y="234"/>
     <use href="#empty" x="958" y="234"/>
-    <g fill="#34a77f"><use href="#cell" x="1082" y="234"/></g>
-    <use href="#empty" x="1034" y="234"/>
-    <use href="#empty" x="1058" y="234"/>
+    <g fill="#34a77f"><use href="#cell" x="1034" y="234"/><use href="#cell" x="1058" y="234"/></g>
+    <use href="#empty" x="1082" y="234"/>
     <use href="#empty" x="1106" y="234"/>
     <use href="#empty" x="1130" y="234"/>
-    <text x="1360" y="247" font-size="13" text-anchor="end" fill="#6ee7b7">0% to 20%</text>
-    <text x="660" y="283" font-size="14" fill="#d4d4d8">sol-amounts</text>
-    <use href="#empty" x="862" y="270"/>
-    <use href="#empty" x="886" y="270"/>
-    <use href="#empty" x="910" y="270"/>
-    <use href="#empty" x="934" y="270"/>
-    <use href="#empty" x="958" y="270"/>
-    <g fill="#34a77f"><use href="#cell" x="1034" y="270"/><use href="#cell" x="1058" y="270"/><use href="#cell" x="1082" y="270"/><use href="#cell" x="1106" y="270"/><use href="#cell" x="1130" y="270"/></g>
-    <text x="1360" y="283" font-size="13" text-anchor="end" fill="#6ee7b7">0% to 100%</text>
-    <text x="660" y="319" font-size="14" fill="#d4d4d8">window-limit</text>
-    <use href="#empty" x="862" y="306"/>
-    <use href="#empty" x="886" y="306"/>
-    <use href="#empty" x="910" y="306"/>
-    <use href="#empty" x="934" y="306"/>
-    <use href="#empty" x="958" y="306"/>
-    <g fill="#34a77f"><use href="#cell" x="1034" y="306"/><use href="#cell" x="1058" y="306"/><use href="#cell" x="1082" y="306"/><use href="#cell" x="1106" y="306"/><use href="#cell" x="1130" y="306"/></g>
-    <text x="1360" y="319" font-size="13" text-anchor="end" fill="#6ee7b7">0% to 100%</text>
+    <text x="1360" y="247" font-size="13" text-anchor="end" fill="#6ee7b7">20% to 40%</text>
+    <rect x="644" y="261" width="728" height="34" rx="8" fill="#f59e0b" fill-opacity=".09" stroke="#f59e0b" stroke-opacity=".38"/>
+    <text x="660" y="283" font-size="14" fill="#fcd34d">sum-append</text>
+    <g fill="#8e8e99"><use href="#cell" x="862" y="270"/><use href="#cell" x="886" y="270"/><use href="#cell" x="910" y="270"/><use href="#cell" x="934" y="270"/><use href="#cell" x="958" y="270"/></g>
+    <g fill="#34a77f"><use href="#cell" x="1034" y="270"/><use href="#cell" x="1130" y="270"/></g>
+    <use href="#cell" x="1058" y="270" fill="#f59e0b"/>
+    <use href="#cell" x="1082" y="270" fill="#f59e0b"/>
+    <use href="#cell" x="1106" y="270" fill="#f59e0b"/>
+    <text x="1360" y="283" font-size="13" text-anchor="end" fill="#fcd34d">100% to 40%</text>
+    <text x="660" y="319" font-size="14" fill="#7c7c87">9 more tasks</text>
+    <text x="1360" y="319" font-size="13" text-anchor="end" fill="#7c7c87">no change</text>
     <g font-size="13">
-      <text x="660" y="379" fill="#8b8b96">Baseline <tspan fill="#f5f5f7">17%</tspan></text>
-      <text x="800" y="379" fill="#8b8b96">Candidate <tspan fill="#f5f5f7">63%</tspan></text>
-      <text x="1360" y="379" text-anchor="end" fill="#8b8b96">Change <tspan fill="#f5f5f7">+47%</tspan> (95% interval +13% to +80%)</text>
+      <text x="660" y="379" fill="#8b8b96">Baseline <tspan fill="#f5f5f7">77%</tspan></text>
+      <text x="800" y="379" fill="#8b8b96">Candidate <tspan fill="#f5f5f7">71%</tspan></text>
+      <text x="1360" y="379" text-anchor="end" fill="#8b8b96">Change <tspan fill="#f5f5f7">-6%</tspan> (95% interval -20% to +7%)</text>
     </g>
   </g>
 </svg>

@@ -1,0 +1,304 @@
+{
+ "id": "d3ab3e3dad4dd3b0",
+ "name": "deepseek-v4p1-flash-1017",
+ "suite": "24ffa6da9b4330011b3a4f3638a9291bffb6f495370fcfb7939c7de04df3b0af",
+ "solver": {
+  "kind": "model",
+  "model": "accounts/fireworks/models/deepseek-v4p1-flash-1017",
+  "max_tokens": 32768
+ },
+ "attempts": 5,
+ "created": 1798242386.7108145,
+ "jobs": [
+  {
+   "task": "event-log",
+   "attempt": 0,
+   "state": "done",
+   "tries": 1,
+   "reward": 1.0,
+   "reason": "passed",
+   "seconds": 1.1753431469999924,
+   "finished": 1798242398.5814338,
+   "tokens_in": 931,
+   "tokens_out": 2537,
+   "answers": [
+    {
+     "events.py": "def read(lines):\n    for line in lines:\n        fields = line.split()\n        if len(fields) != 3:\n            continue\n\n        time_text, kind, amount_text = fields\n\n        try:\n            time = int(time_text)\n            amount = int(amount_text)\n        except ValueError:\n            continue\n\n        yield time, kind, amount\n"
+    },
+    {
+     "totals.py": "import sys\nfrom events import read\n\ntotals = {}\n\nfor time, kind, amount in read(sys.stdin):\n    totals[kind] = totals.get(kind, 0) + amount\n\nfor kind in sorted(totals):\n    print(kind, totals[kind])\n"
+    },
+    {
+     "totals.py": "import argparse\nimport sys\nfrom events import read\n\nparser = argparse.ArgumentParser()\nparser.add_argument(\"--since\", type=int, default=None)\nargs = parser.parse_args()\n\ntotals = {}\n\nfor time, kind, amount in read(sys.stdin):\n    if args.since is not None and time < args.since:\n        continue\n    totals[kind] = totals.get(kind, 0) + amount\n\nfor kind in sorted(totals):\n    print(kind, totals[kind])\n"
+    }
+   ]
+  },
+  {
+   "task": "event-log",
+   "attempt": 1,
+   "state": "done",
+   "tries": 1,
+   "reward": 1.0,
+   "reason": "passed",
+   "seconds": 1.5472244429999762,
+   "finished": 1798242408.3685565,
+   "tokens_in": 1003,
+   "tokens_out": 5235,
+   "answers": [
+    {
+     "events.py": "import re\n\n_INT_RE = re.compile(r'[+-]?[0-9]+\\Z')\n\n\ndef read(lines):\n    for line in lines:\n        fields = line.split()\n        if len(fields) != 3:\n            continue\n\n        time_text, kind, amount_text = fields\n        if not _INT_RE.fullmatch(time_text) or not _INT_RE.fullmatch(amount_text):\n            continue\n\n        yield (int(time_text), kind, int(amount_text))\n"
+    },
+    {
+     "totals.py": "import sys\nfrom events import read\n\n\ndef main():\n    totals = {}\n    for _, kind, amount in read(sys.stdin):\n        totals[kind] = totals.get(kind, 0) + amount\n\n    for kind in sorted(totals):\n        print(kind, totals[kind])\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    },
+    {
+     "totals.py": "import argparse\nimport sys\n\nfrom events import read\n\n\ndef main():\n    parser = argparse.ArgumentParser()\n    parser.add_argument(\"--since\", type=int, default=None)\n    args = parser.parse_args()\n\n    totals = {}\n    for time, kind, amount in read(sys.stdin):\n        if args.since is not None and time < args.since:\n            continue\n        totals[kind] = totals.get(kind, 0) + amount\n\n    for kind in sorted(totals):\n        print(kind, totals[kind])\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    }
+   ]
+  },
+  {
+   "task": "event-log",
+   "attempt": 2,
+   "state": "done",
+   "tries": 1,
+   "reward": 1.0,
+   "reason": "passed",
+   "seconds": 1.6047444409999798,
+   "finished": 1798242425.7637935,
+   "tokens_in": 991,
+   "tokens_out": 4796,
+   "answers": [
+    {
+     "events.py": "import re\n\n_NUMBER = re.compile(r'[+-]?[0-9]+')\n\ndef read(lines):\n    for line in lines:\n        fields = line.split()\n        if len(fields) != 3:\n            continue\n\n        time_s, kind, amount_s = fields\n        if _NUMBER.fullmatch(time_s) and _NUMBER.fullmatch(amount_s):\n            yield int(time_s), kind, int(amount_s)\n"
+    },
+    {
+     "totals.py": "import sys\nfrom events import read\n\n\ndef main():\n    totals = {}\n    for _, kind, amount in read(sys.stdin):\n        totals[kind] = totals.get(kind, 0) + amount\n\n    for kind in sorted(totals):\n        print(f\"{kind} {totals[kind]}\")\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    },
+    {
+     "totals.py": "import argparse\nimport sys\nfrom events import read\n\n\ndef main():\n    parser = argparse.ArgumentParser()\n    parser.add_argument(\"--since\", type=int)\n    args = parser.parse_args()\n\n    totals = {}\n    for time, kind, amount in read(sys.stdin):\n        if args.since is not None and time < args.since:\n            continue\n        totals[kind] = totals.get(kind, 0) + amount\n\n    for kind in sorted(totals):\n        print(f\"{kind} {totals[kind]}\")\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    }
+   ]
+  },
+  {
+   "task": "event-log",
+   "attempt": 3,
+   "state": "done",
+   "tries": 1,
+   "reward": 1.0,
+   "reason": "passed",
+   "seconds": 1.72106273899999,
+   "finished": 1798242433.5682693,
+   "tokens_in": 1015,
+   "tokens_out": 3434,
+   "answers": [
+    {
+     "events.py": "import re\n\n_INT_RE = re.compile(r\"[+-]?[0-9]+\")\n\n\ndef read(lines):\n    for line in lines:\n        fields = line.split()\n        if len(fields) != 3:\n            continue\n\n        time_s, kind, amount_s = fields\n        if _INT_RE.fullmatch(time_s) is None:\n            continue\n        if _INT_RE.fullmatch(amount_s) is None:\n            continue\n\n        yield int(time_s), kind, int(amount_s)\n"
+    },
+    {
+     "totals.py": "import sys\nfrom collections import defaultdict\n\nfrom events import read\n\n\ndef main():\n    totals = defaultdict(int)\n    for _time, kind, amount in read(sys.stdin):\n        totals[kind] += amount\n\n    for kind in sorted(totals):\n        print(f\"{kind} {totals[kind]}\")\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    },
+    {
+     "totals.py": "import argparse\nimport sys\nfrom collections import defaultdict\n\nfrom events import read\n\n\ndef main(argv=None):\n    parser = argparse.ArgumentParser()\n    parser.add_argument(\"--since\", type=int, default=None)\n    args = parser.parse_args(argv)\n\n    totals = defaultdict(int)\n    for time, kind, amount in read(sys.stdin):\n        if args.since is not None and time < args.since:\n            continue\n        totals[kind] += amount\n\n    for kind in sorted(totals):\n        print(f\"{kind} {totals[kind]}\")\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    }
+   ]
+  },
+  {
+   "task": "event-log",
+   "attempt": 4,
+   "state": "done",
+   "tries": 1,
+   "reward": 1.0,
+   "reason": "passed",
+   "seconds": 1.650041932000022,
+   "finished": 1798242456.3599916,
+   "tokens_in": 1058,
+   "tokens_out": 7697,
+   "answers": [
+    {
+     "events.py": "import re\n\n_INTEGER = re.compile(r\"[+-]?[0-9]+\")\n\ndef read(lines):\n    for line in lines:\n        if not line.strip():\n            continue\n\n        parts = line.split()\n        if len(parts) != 3:\n            continue\n\n        time_text, kind, amount_text = parts\n\n        if not _INTEGER.fullmatch(time_text):\n            continue\n        if not _INTEGER.fullmatch(amount_text):\n            continue\n\n        time = int(time_text)\n        amount = int(amount_text)\n\n        if time < 0:\n            continue\n\n        yield time, kind, amount\n"
+    },
+    {
+     "totals.py": "import sys\nfrom collections import defaultdict\nfrom events import read\n\ndef main():\n    totals = defaultdict(int)\n    for _, kind, amount in read(sys.stdin):\n        totals[kind] += amount\n\n    for kind in sorted(totals):\n        print(kind, totals[kind])\n\nif __name__ == \"__main__\":\n    main()\n"
+    },
+    {
+     "totals.py": "import argparse\nimport sys\nfrom collections import defaultdict\n\nfrom events import read\n\n\ndef main():\n    parser = argparse.ArgumentParser()\n    parser.add_argument(\"--since\", type=int, metavar=\"TIME\")\n    args = parser.parse_args()\n\n    totals = defaultdict(int)\n\n    for time, kind, amount in read(sys.stdin):\n        if args.since is not None and time < args.since:\n            continue\n        totals[kind] += amount\n\n    for kind in sorted(totals):\n        print(kind, totals[kind])\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    }
+   ]
+  },
+  {
+   "task": "flaky-service",
+   "attempt": 0,
+   "state": "done",
+   "tries": 1,
+   "reward": 1.0,
+   "reason": "passed",
+   "seconds": 5.5372679969999865,
+   "finished": 1798242406.1333349,
+   "tokens_in": 208,
+   "tokens_out": 3351,
+   "answers": [
+    {
+     "client.py": "import json\nimport os\nimport time\nimport urllib.error\nimport urllib.request\n\n\ndef main():\n    base = os.environ[\"API_URL\"].rstrip(\"/\")\n    deadline = time.monotonic() + 29.0\n\n    page = 1\n    count = 0\n    total = 0\n\n    while page is not None:\n        url = f\"{base}/payments?page={page}\"\n        data = None\n\n        while data is None:\n            remaining = deadline - time.monotonic()\n            if remaining <= 0:\n                raise TimeoutError(\"deadline exceeded\")\n\n            try:\n                request = urllib.request.Request(\n                    url,\n                    headers={\"Accept\": \"application/json\"},\n                )\n\n                with urllib.request.urlopen(\n                    request,\n                    timeout=max(0.1, min(remaining, 10.0)),\n                ) as response:\n                    data = json.loads(response.read().decode(\"utf-8\"))\n\n            except urllib.error.HTTPError as exc:\n                if exc.code == 503:\n                    retry_after = exc.headers.get(\"Retry-After\")\n                    try:\n                        delay = float(retry_after) if retry_after is not None else 1.0\n                    except ValueError:\n                        delay = 1.0\n\n                    exc.close()\n\n                    remaining = deadline - time.monotonic()\n                    if remaining <= 0:\n                        raise TimeoutError(\"deadline exceeded\")\n\n                    time.sleep(min(max(delay, 0.0), remaining))\n                    continue\n\n                raise\n\n        payments = data.get(\"payments\", [])\n        count += len(payments)\n        total += sum(int(payment[\"lamports\"]) for payment in payments)\n\n        page = data.get(\"next\")\n\n    print(count, total)\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    }
+   ]
+  },
+  {
+   "task": "flaky-service",
+   "attempt": 1,
+   "state": "done",
+   "tries": 1,
+   "reward": 1.0,
+   "reason": "passed",
+   "seconds": 5.525448245999996,
+   "finished": 1798242418.3401055,
+   "tokens_in": 208,
+   "tokens_out": 3832,
+   "answers": [
+    {
+     "client.py": "#!/usr/bin/env python3\n\nimport json\nimport os\nimport time\nfrom urllib.error import HTTPError, URLError\nfrom urllib.request import Request, urlopen\n\n\ndef parse_retry_after(value):\n    if value is None:\n        return 1.0\n\n    value = value.strip()\n\n    try:\n        return max(0.0, float(value))\n    except ValueError:\n        pass\n\n    try:\n        from datetime import datetime, timezone\n        from email.utils import parsedate_to_datetime\n\n        dt = parsedate_to_datetime(value)\n        if dt is None:\n            return 1.0\n        if dt.tzinfo is None:\n            dt = dt.replace(tzinfo=timezone.utc)\n        return max(0.0, (dt - datetime.now(timezone.utc)).total_seconds())\n    except Exception:\n        return 1.0\n\n\ndef get_json(url, deadline):\n    while True:\n        remaining = deadline - time.monotonic()\n        if remaining <= 0:\n            raise TimeoutError(\"deadline exceeded\")\n\n        try:\n            request = Request(url, headers={\"Accept\": \"application/json\"})\n            timeout = min(5.0, max(0.1, remaining))\n            with urlopen(request, timeout=timeout) as response:\n                body = response.read().decode(\"utf-8\")\n                return json.loads(body)\n\n        except HTTPError as exc:\n            if exc.code == 503:\n                delay = parse_retry_after(exc.headers.get(\"Retry-After\"))\n                exc.close()\n\n                remaining = deadline - time.monotonic()\n                if remaining <= 0:\n                    raise TimeoutError(\"deadline exceeded\")\n\n                time.sleep(min(delay, remaining))\n                continue\n\n            exc.close()\n            raise\n\n        except URLError:\n            remaining = deadline - time.monotonic()\n            if remaining <= 0:\n                raise\n            time.sleep(min(0.5, remaining))\n            continue\n\n\ndef main():\n    base_url = os.environ[\"API_URL\"].rstrip(\"/\")\n    deadline = time.monotonic() + 29.5\n\n    page = 1\n    count = 0\n    total = 0\n\n    while page is not None:\n        url = f\"{base_url}/payments?page={page}\"\n        data = get_json(url, deadline)\n\n        for payment in data.get(\"payments\", []):\n            count += 1\n            total += int(payment[\"lamports\"])\n\n        page = data.get(\"next\")\n\n    print(f\"{count} {total}\")\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    }
+   ]
+  },
+  {
+   "task": "flaky-service",
+   "attempt": 2,
+   "state": "done",
+   "tries": 1,
+   "reward": 1.0,
+   "reason": "passed",
+   "seconds": 5.583680777000012,
+   "finished": 1798242426.824686,
+   "tokens_in": 208,
+   "tokens_out": 3323,
+   "answers": [
+    {
+     "client.py": "import json\nimport os\nimport time\nfrom urllib.error import HTTPError, URLError\nfrom urllib.parse import urlencode\nfrom urllib.request import Request, urlopen\n\n\ndef retry_after_seconds(headers, default=1.0):\n    value = headers.get(\"Retry-After\") or headers.get(\"retry-after\")\n    if not value:\n        return default\n    try:\n        return float(value)\n    except ValueError:\n        return default\n\n\ndef main():\n    base = os.environ[\"API_URL\"].rstrip(\"/\")\n    deadline = time.monotonic() + 29.0\n\n    page = 1\n    count = 0\n    total = 0\n\n    while page is not None:\n        url = f\"{base}/payments?{urlencode({'page': page})}\"\n\n        while True:\n            remaining = deadline - time.monotonic()\n            if remaining <= 0:\n                raise TimeoutError(\"time limit exceeded\")\n\n            try:\n                request = Request(url, headers={\"Accept\": \"application/json\"})\n                with urlopen(request, timeout=max(0.1, remaining)) as response:\n                    payload = json.load(response)\n                break\n            except HTTPError as exc:\n                if exc.code == 503:\n                    delay = retry_after_seconds(exc.headers)\n                    remaining = deadline - time.monotonic()\n                    if remaining <= 0:\n                        raise\n                    time.sleep(min(max(delay, 0.0), remaining))\n                    continue\n                raise\n            except (URLError, TimeoutError, json.JSONDecodeError):\n                remaining = deadline - time.monotonic()\n                if remaining <= 0:\n                    raise\n                time.sleep(min(0.25, remaining))\n                continue\n\n        payments = payload.get(\"payments\") or []\n        count += len(payments)\n\n        for payment in payments:\n            total += payment.get(\"lamports\", 0)\n\n        page = payload.get(\"next\")\n\n    print(count, total)\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    }
+   ]
+  },
+  {
+   "task": "flaky-service",
+   "attempt": 3,
+   "state": "done",
+   "tries": 1,
+   "reward": 1.0,
+   "reason": "passed",
+   "seconds": 5.611890453000001,
+   "finished": 1798242436.2240505,
+   "tokens_in": 208,
+   "tokens_out": 2983,
+   "answers": [
+    {
+     "client.py": "#!/usr/bin/env python3\nimport json\nimport os\nimport time\nimport urllib.error\nimport urllib.request\n\n\ndef main():\n    base = os.environ[\"API_URL\"].rstrip(\"/\")\n\n    page = 1\n    count = 0\n    total = 0\n\n    while page is not None:\n        url = f\"{base}/payments?page={page}\"\n\n        while True:\n            try:\n                with urllib.request.urlopen(url, timeout=10) as response:\n                    data = json.loads(response.read().decode(\"utf-8\"))\n                break\n            except urllib.error.HTTPError as exc:\n                if exc.code != 503:\n                    raise\n                retry_after = exc.headers.get(\"Retry-After\", \"1\")\n                try:\n                    wait = float(retry_after)\n                except ValueError:\n                    wait = 1.0\n                exc.close()\n                if wait > 0:\n                    time.sleep(wait)\n\n        for payment in data.get(\"payments\", []):\n            count += 1\n            total += payment[\"lamports\"]\n\n        page = data.get(\"next\")\n\n    print(count, total)\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    }
+   ]
+  },
+  {
+   "task": "flaky-service",
+   "attempt": 4,
+   "state": "done",
+   "tries": 1,
+   "reward": 1.0,
+   "reason": "passed",
+   "seconds": 5.532336710999999,
+   "finished": 1798242445.959695,
+   "tokens_in": 208,
+   "tokens_out": 1701,
+   "answers": [
+    {
+     "client.py": "import json\nimport os\nimport time\nimport urllib.error\nimport urllib.parse\nimport urllib.request\n\napi_url = os.environ[\"API_URL\"].rstrip(\"/\")\n\npage = 1\npayment_count = 0\ntotal_lamports = 0\n\nwhile page is not None:\n    query = urllib.parse.urlencode({\"page\": page})\n    url = f\"{api_url}/payments?{query}\"\n\n    while True:\n        try:\n            request = urllib.request.Request(url, method=\"GET\")\n            with urllib.request.urlopen(request, timeout=5) as response:\n                data = json.load(response)\n            break\n        except urllib.error.HTTPError as exc:\n            if exc.code == 503:\n                retry_after = exc.headers.get(\"Retry-After\")\n                try:\n                    delay = float(retry_after) if retry_after is not None else 1.0\n                except ValueError:\n                    delay = 1.0\n                time.sleep(max(0.0, delay))\n                continue\n            raise\n\n    payments = data.get(\"payments\", [])\n    payment_count += len(payments)\n    total_lamports += sum(payment[\"lamports\"] for payment in payments)\n\n    page = data.get(\"next\")\n\nprint(payment_count, total_lamports)\n"
+    }
+   ]
+  },
+  {
+   "task": "split-bill",
+   "attempt": 0,
+   "state": "done",
+   "tries": 1,
+   "reward": 1.0,
+   "reason": "passed",
+   "seconds": 0.47033105300002376,
+   "finished": 1798242400.2691784,
+   "tokens_in": 448,
+   "tokens_out": 3581,
+   "answers": [
+    {
+     "bill/split.py": "def split(cents, weights):\n    total_weight = sum(weights.values())\n\n    shares = {}\n    remainders = {}\n\n    for name, weight in weights.items():\n        share, remainder = divmod(cents * weight, total_weight)\n        shares[name] = share\n        remainders[name] = remainder\n\n    leftover = cents - sum(shares.values())\n\n    order = sorted(weights, key=lambda name: -remainders[name])\n\n    for name in order[:leftover]:\n        shares[name] += 1\n\n    return shares\n",
+     "bill/report.py": "from .money import show\n\n\ndef lines(shares):\n    total = sum(shares.values())\n    names = list(shares) + [\"total\"]\n    width = max(len(name) for name in names)\n\n    result = []\n\n    for name, cents in shares.items():\n        result.append(f\"{name.ljust(width)}  {show(cents)}\")\n\n    result.append(f\"{'total'.ljust(width)}  {show(total)}\")\n\n    return result\n"
+    }
+   ]
+  },
+  {
+   "task": "split-bill",
+   "attempt": 1,
+   "state": "done",
+   "tries": 1,
+   "reward": 1.0,
+   "reason": "passed",
+   "seconds": 0.41315589599997793,
+   "finished": 1798242408.8061726,
+   "tokens_in": 448,
+   "tokens_out": 2248,
+   "answers": [
+    {
+     "bill/split.py": "def split(cents, weights):\n    \"\"\"Split cents according to weights and return shares in the same order.\"\"\"\n    if not weights:\n        return {}\n\n    total_weight = sum(weights.values())\n    shares = {}\n    remainders = []\n    allocated = 0\n\n    for index, (name, weight) in enumerate(weights.items()):\n        numerator = cents * weight\n        share, remainder = divmod(numerator, total_weight)\n        shares[name] = share\n        allocated += share\n        remainders.append((remainder, index, name))\n\n    leftover = cents - allocated\n\n    if leftover:\n        remainders.sort(key=lambda item: (-item[0], item[1]))\n        for _, _, name in remainders[:leftover]:\n            shares[name] += 1\n\n    return shares\n",
+     "bill/report.py": "from bill.money import show\n\n\ndef lines(shares):\n    \"\"\"Return formatted report lines for shares, ending with the total.\"\"\"\n    total = sum(shares.values())\n    width = max([len(name) for name in shares] + [len(\"total\")])\n\n    result = [\n        f\"{name:<{width}}  {show(amount)}\"\n        for name, amount in shares.items()\n    ]\n    result.append(f\"{'total':<{width}}  {show(total)}\")\n    return result\n"
+    }
+   ]
+  },
+  {
+   "task": "split-bill",
+   "attempt": 2,
+   "state": "done",
+   "tries": 1,
+   "reward": 1.0,
+   "reason": "passed",
+   "seconds": 0.4204710780000198,
+   "finished": 1798242418.1036844,
+   "tokens_in": 448,
+   "tokens_out": 2349,
+   "answers": [
+    {
+     "bill/split.py": "def split(cents, weights):\n    total_weight = sum(weights.values())\n    if total_weight == 0:\n        return {}\n\n    shares = {}\n    remainders = []\n    allocated = 0\n\n    for index, (name, weight) in enumerate(weights.items()):\n        product = cents * weight\n        share, remainder = divmod(product, total_weight)\n        shares[name] = share\n        allocated += share\n        remainders.append((remainder, index, name))\n\n    leftover = cents - allocated\n    remainders.sort(key=lambda item: (-item[0], item[1]))\n\n    for i in range(leftover):\n        shares[remainders[i][2]] += 1\n\n    return shares\n",
+     "bill/report.py": "from bill.money import show\n\n\ndef lines(shares):\n    total = sum(shares.values())\n    width = max([len(name) for name in shares] + [len(\"total\")])\n\n    result = []\n    for name, amount in shares.items():\n        result.append(f\"{name:<{width}}  {show(amount)}\")\n    result.append(f\"{'total':<{width}}  {show(total)}\")\n\n    return result\n"
+    }
+   ]
+  },
+  {
+   "task": "split-bill",
+   "attempt": 3,
+   "state": "done",
+   "tries": 1,
+   "reward": 1.0,
+   "reason": "passed",
+   "seconds": 0.5312248570000122,
+   "finished": 1798242433.0158546,
+   "tokens_in": 448,
+   "tokens_out": 1838,
+   "answers": [
+    {
+     "bill/split.py": "def split(cents, weights):\n    \"\"\"Split cents according to weights, returning cents per name.\"\"\"\n    if not weights:\n        return {}\n\n    total_weight = sum(weights.values())\n    shares = {}\n    remainders = []\n\n    for index, (name, weight) in enumerate(weights.items()):\n        share, remainder = divmod(cents * weight, total_weight)\n        shares[name] = share\n        remainders.append((remainder, index, name))\n\n    leftover = cents - sum(shares.values())\n    if leftover:\n        remainders.sort(key=lambda item: (-item[0], item[1]))\n        for _, _, name in remainders[:leftover]:\n            shares[name] += 1\n\n    return shares\n",
+     "bill/report.py": "from .money import show\n\n\ndef lines(shares):\n    \"\"\"Return formatted report lines for each person and the total.\"\"\"\n    width = max([len(name) for name in shares] + [len(\"total\")])\n    result = []\n\n    for name, cents in shares.items():\n        result.append(f\"{name.ljust(width)}  {show(cents)}\")\n\n    result.append(f\"{'total'.ljust(width)}  {show(sum(shares.values()))}\")\n    return result\n"
+    }
+   ]
+  },
+  {
+   "task": "split-bill",
+   "attempt": 4,
+   "state": "done",
+   "tries": 1,
+   "reward": 1.0,
+   "reason": "passed",
+   "seconds": 0.5058327819999988,
+   "finished": 1798242440.407997,
+   "tokens_in": 448,
+   "tokens_out": 1732,
+   "answers": [
+    {
+     "bill/split.py": "def split(cents, weights):\n    \"\"\"Split cents among names in weights, distributing remainders fairly.\"\"\"\n    if not weights:\n        return {}\n\n    total_weight = sum(weights.values())\n    shares = {}\n    remainders = []\n\n    for index, (name, weight) in enumerate(weights.items()):\n        numerator = cents * weight\n        shares[name] = numerator // total_weight\n        remainders.append((numerator % total_weight, index, name))\n\n    leftover = cents - sum(shares.values())\n    remainders.sort(key=lambda item: (-item[0], item[1]))\n\n    for _, _, name in remainders[:leftover]:\n        shares[name] += 1\n\n    return shares\n",
+     "bill/report.py": "from .money import show\n\n\ndef lines(shares):\n    \"\"\"Format each share and the total as report lines.\"\"\"\n    total = sum(shares.values())\n    width = max([len(name) for name in shares] + [len(\"total\")])\n    result = []\n\n    for name, cents in shares.items():\n        result.append(f\"{name:<{width}}  {show(cents)}\")\n\n    result.append(f\"{'total':<{width}}  {show(total)}\")\n    return result\n"
+    }
+   ]
+  }
+ ]
+}

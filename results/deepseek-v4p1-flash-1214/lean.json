@@ -1,0 +1,439 @@
+{
+ "id": "3e3d43d3805a0819",
+ "name": "deepseek-v4p1-flash-1214",
+ "suite": "48bab8a7884424aa16e8e1a19e12b2d0b0c63efc1ad6604884a9dac7762fefa7",
+ "solver": {
+  "kind": "model",
+  "model": "accounts/fireworks/models/deepseek-v4p1-flash-1214",
+  "max_tokens": 32768
+ },
+ "attempts": 5,
+ "created": 1798243070.746759,
+ "jobs": [
+  {
+   "task": "fee-split",
+   "attempt": 0,
+   "state": "done",
+   "tries": 1,
+   "reward": 0.0,
+   "reason": "failed",
+   "seconds": 3.1270555090000016,
+   "finished": 1798243101.9455402,
+   "tokens_in": 302,
+   "tokens_out": 7543,
+   "answers": [
+    {
+     "Submission.lean": "import Task\nimport Std\n\ntheorem solution : Goal := by\n  intro amount bps hbps\n  unfold fee\n  let n := amount * bps\n  let q := (n + 9999) / 10000\n  change q \u2264 amount \u2227 n \u2264 q * 10000 \u2227 q * 10000 < n + 10000\n\n  have hdiv : q * 10000 + (n + 9999) % 10000 = n + 9999 := by\n    dsimp [q]\n    exact Nat.div_add_mod (n + 9999) 10000\n\n  have hrem_lt : (n + 9999) % 10000 < 10000 :=\n    Nat.mod_lt (n + 9999) (by decide)\n\n  have hlower : n \u2264 q * 10000 := by\n    omega\n\n  have hupper : q * 10000 < n + 10000 := by\n    omega\n\n  have hn_bound : n \u2264 amount * 10000 := by\n    dsimp [n]\n    exact Nat.mul_le_mul_left amount hbps\n\n  have hq_le : q \u2264 amount := by\n    have hq_mul_lt : q * 10000 < (amount + 1) * 10000 := by\n      calc\n        q * 10000 < n + 10000 := hupper\n        _ \u2264 amount * 10000 + 10000 := Nat.add_le_add_right hn_bound 10000\n        _ = (amount + 1) * 10000 := by\n          rw [Nat.add_mul, Nat.one_mul]\n    omega\n\n  exact \u27e8hq_le, hlower, hupper\u27e9\n"
+    }
+   ]
+  },
+  {
+   "task": "fee-split",
+   "attempt": 1,
+   "state": "done",
+   "tries": 1,
+   "reward": 1.0,
+   "reason": "passed",
+   "seconds": 9.936139345000129,
+   "finished": 1798243144.83067,
+   "tokens_in": 302,
+   "tokens_out": 5310,
+   "answers": [
+    {
+     "Submission.lean": "import Task\nimport Std\n\nprivate theorem ceil_div_10000_bounds (x : Nat) :\n    x \u2264 (x + 9999) / 10000 * 10000 \u2227\n    (x + 9999) / 10000 * 10000 < x + 10000 := by\n  have hmod : (x + 9999) % 10000 < 10000 :=\n    Nat.mod_lt (x + 9999) (by decide)\n  have hdiv :\n      10000 * ((x + 9999) / 10000) + (x + 9999) % 10000 = x + 9999 :=\n    Nat.div_add_mod (x + 9999) 10000\n  constructor <;> omega\n\ntheorem solution : Goal := by\n  intro amount bps hbps\n  have hx : amount * bps \u2264 amount * 10000 :=\n    Nat.mul_le_mul_left amount hbps\n\n  have hfee_le : fee amount bps \u2264 amount := by\n    have hmod : (amount * bps + 9999) % 10000 < 10000 :=\n      Nat.mod_lt (amount * bps + 9999) (by decide)\n    have hdiv :\n        10000 * ((amount * bps + 9999) / 10000) +\n          (amount * bps + 9999) % 10000 = amount * bps + 9999 :=\n      Nat.div_add_mod (amount * bps + 9999) 10000\n    change (amount * bps + 9999) / 10000 \u2264 amount\n    omega\n\n  have hbounds := ceil_div_10000_bounds (amount * bps)\n\n  have hlow : amount * bps \u2264 fee amount bps * 10000 := by\n    change amount * bps \u2264\n      (amount * bps + 9999) / 10000 * 10000\n    exact hbounds.1\n\n  have hhigh : fee amount bps * 10000 < amount * bps + 10000 := by\n    change (amount * bps + 9999) / 10000 * 10000 <\n      amount * bps + 10000\n    exact hbounds.2\n\n  exact \u27e8hfee_le, hlow, hhigh\u27e9\n"
+    }
+   ]
+  },
+  {
+   "task": "fee-split",
+   "attempt": 2,
+   "state": "done",
+   "tries": 1,
+   "reward": 0.0,
+   "reason": "failed",
+   "seconds": 3.820796818999952,
+   "finished": 1798243188.8758466,
+   "tokens_in": 302,
+   "tokens_out": 8574,
+   "answers": [
+    {
+     "Submission.lean": "import Task\nimport Std\n\ntheorem solution : Goal := by\n  unfold Goal\n  intro amount bps hbps\n  unfold fee\n\n  have hxle : amount * bps \u2264 amount * 10000 :=\n    Nat.mul_le_mul (Nat.le_refl amount) hbps\n\n  have hnum_lt : amount * bps + 9999 < amount * 10000 + 10000 := by\n    omega\n\n  have hdecomp := Nat.div_add_mod (amount * bps + 9999) 10000\n  have hrem : (amount * bps + 9999) % 10000 < 10000 :=\n    Nat.mod_lt (amount * bps + 9999) (by decide : 0 < 10000)\n\n  have hfee_le : (amount * bps + 9999) / 10000 \u2264 amount := by\n    omega\n\n  have hlower :\n      amount * bps \u2264 ((amount * bps + 9999) / 10000) * 10000 := by\n    omega\n\n  have hupper :\n      ((amount * bps + 9999) / 10000) * 10000 < amount * bps + 10000 := by\n    omega\n\n  exact \u27e8hfee_le, hlower, hupper\u27e9\n"
+    }
+   ]
+  },
+  {
+   "task": "fee-split",
+   "attempt": 3,
+   "state": "done",
+   "tries": 1,
+   "reward": 0.0,
+   "reason": "failed",
+   "seconds": 2.99049515899992,
+   "finished": 1798243248.9640865,
+   "tokens_in": 302,
+   "tokens_out": 9796,
+   "answers": [
+    {
+     "Submission.lean": "import Task\nimport Std\n\ntheorem solution : Goal := by\n  intro amount bps hbps\n  let x : Nat := amount * bps\n  have hxle : x \u2264 amount * 10000 := by\n    dsimp [x]\n    exact Nat.mul_le_mul_left amount hbps\n  have hdpos : 0 < 10000 := by decide\n  have hdiv := Nat.div_add_mod (x + 9999) 10000\n  have hmod := Nat.mod_lt (x + 9999) hdpos\n  unfold fee\n  change ((x + 9999) / 10000 \u2264 amount \u2227\n    x \u2264 ((x + 9999) / 10000) * 10000 \u2227\n    ((x + 9999) / 10000) * 10000 < x + 10000)\n  constructor\n  \u00b7 omega\n  constructor\n  \u00b7 omega\n  \u00b7 omega\n"
+    }
+   ]
+  },
+  {
+   "task": "fee-split",
+   "attempt": 4,
+   "state": "done",
+   "tries": 1,
+   "reward": 1.0,
+   "reason": "passed",
+   "seconds": 9.112632705999886,
+   "finished": 1798243342.939584,
+   "tokens_in": 302,
+   "tokens_out": 13238,
+   "answers": [
+    {
+     "Submission.lean": "import Task\nimport Std\n\ntheorem solution : Goal := by\n  unfold Goal\n  intro amount bps hbps\n  unfold fee\n  generalize hN : amount * bps = N\n  let q := (N + 9999) / 10000\n  change q \u2264 amount \u2227 N \u2264 q * 10000 \u2227 q * 10000 < N + 10000\n  let r := (N + 9999) % 10000\n\n  have hr : r < 10000 := by\n    dsimp [r]\n    exact Nat.mod_lt _ (by decide)\n\n  have hmod : 10000 * q + r = N + 9999 := by\n    dsimp [q, r]\n    exact Nat.div_add_mod (N + 9999) 10000\n\n  have hNle : N \u2264 amount * 10000 := by\n    rw [\u2190 hN]\n    exact Nat.mul_le_mul_left amount hbps\n\n  clear hN\n\n  have h1 : q \u2264 amount := by omega\n  have h2 : N \u2264 10000 * q := by omega\n  have h3 : 10000 * q < N + 10000 := by omega\n\n  refine \u27e8h1, ?_, ?_\u27e9\n  \u00b7 rw [Nat.mul_comm q 10000]\n    exact h2\n  \u00b7 rw [Nat.mul_comm q 10000]\n    exact h3\n"
+    }
+   ]
+  },
+  {
+   "task": "insertion-sort",
+   "attempt": 0,
+   "state": "done",
+   "tries": 1,
+   "reward": 0.0,
+   "reason": "failed",
+   "seconds": 2.9174195309999504,
+   "finished": 1798243139.9232397,
+   "tokens_in": 279,
+   "tokens_out": 17760,
+   "answers": [
+    {
+     "Submission.lean": "import Task\n\nnamespace InsertionSortProof\n\nprivate theorem perm_refl : \u2200 xs : List Nat, xs.Perm xs\n  | [] => List.Perm.nil\n  | a :: as => List.Perm.cons a (perm_refl as)\n\nprivate theorem nat_le_of_not_le {a b : Nat} (h : \u00ac a \u2264 b) : b \u2264 a := by\n  cases Nat.le_total a b with\n  | inl hab => exact False.elim (h hab)\n  | inr hba => exact hba\n\nprivate theorem place_perm (x : Nat) :\n    \u2200 xs : List Nat, (place x xs).Perm (x :: xs)\n  | [] => perm_refl [x]\n  | y :: ys => by\n      by_cases h : x \u2264 y\n      \u00b7 have hp : place x (y :: ys) = x :: y :: ys := by\n          simp [place, h]\n        rw [hp]\n        exact perm_refl (x :: y :: ys)\n      \u00b7 have hp : place x (y :: ys) = y :: place x ys := by\n          simp [place, h]\n        rw [hp]\n        exact List.Perm.trans\n          (List.Perm.cons y (place_perm x ys))\n          (List.Perm.swap y x ys)\n\nprivate theorem place_subset (x : Nat) :\n    \u2200 (xs : List Nat) (z : Nat),\n      z \u2208 place x xs \u2192 z \u2208 x :: xs\n  | [], z, hz => by\n      change z \u2208 [x] at hz\n      change z \u2208 x :: []\n      cases hz with\n      | head _ => exact List.Mem.head _\n      | tail _ h => cases h\n  | y :: ys, z, hz => by\n      by_cases h : x \u2264 y\n      \u00b7 have hp : place x (y :: ys) = x :: y :: ys := by\n          simp [place, h]\n        rw [hp] at hz\n        exact hz\n      \u00b7 have hp : place x (y :: ys) = y :: place x ys := by\n          simp [place, h]\n        rw [hp] at hz\n        cases hz with\n        | head _ =>\n            exact List.Mem.tail x (List.Mem.head _)\n        | tail _ hz' =>\n            have hxz : z \u2208 x :: ys := place_subset x ys z hz'\n            cases hxz with\n            | head _ => exact List.Mem.head _\n            | tail _ hys =>\n                exact List.Mem.tail x (List.Mem.tail y hys)\n\nprivate theorem place_sorted (x : Nat) :\n    \u2200 xs : List Nat,\n      xs.Pairwise (\u00b7 \u2264 \u00b7) \u2192 (place x xs).Pairwise (\u00b7 \u2264 \u00b7)\n  | [], _ => by\n      exact List.Pairwise.cons\n        (by\n          intro b hb\n          cases hb)\n        List.Pairwise.nil\n  | y :: ys, hpair => by\n      cases hpair with\n      | cons hhead htail =>\n          by_cases hxy : x \u2264 y\n          \u00b7 have hp : place x (y :: ys) = x :: y :: ys := by\n              simp [place, hxy]\n            rw [hp]\n            exact List.Pairwise.cons\n              (by\n                intro b hb\n                cases hb with\n                | head _ => exact hxy\n                | tail _ hb_ys =>\n                    exact Nat.le_trans hxy (hhead b hb_ys))\n              (List.Pairwise.cons hhead htail)\n          \u00b7 have hp : place x (y :: ys) = y :: place x ys := by\n              simp [place, hxy]\n            rw [hp]\n            have hyx : y \u2264 x := nat_le_of_not_le hxy\n            exact List.Pairwise.cons\n              (by\n                intro b hb\n                have hxb : b \u2208 x :: ys := place_subset x ys b hb\n                cases hxb with\n                | head _ => exact hyx\n                | tail _ hb_ys => exact hhead b hb_ys)\n              (place_sorted x ys htail)\n\nprivate theorem sort_perm :\n    \u2200 xs : List Nat, (sort xs).Perm xs\n  | [] => List.Perm.nil\n  | x :: xs => by\n      exact List.Perm.trans\n        (place_perm x (sort xs))\n        (List.Perm.cons x (sort_perm xs))\n\nprivate theorem sort_sorted :\n    \u2200 xs : List Nat, (sort xs).Pairwise (\u00b7 \u2264 \u00b7)\n  | [] => List.Pairwise.nil\n  | x :: xs => place_sorted x (sort xs) (sort_sorted xs)\n\nend InsertionSortProof\n\nopen InsertionSortProof\n\ntheorem solution : Goal := by\n  intro xs\n  exact \u27e8sort_sorted xs, sort_perm xs\u27e9\n"
+    }
+   ]
+  },
+  {
+   "task": "insertion-sort",
+   "attempt": 1,
+   "state": "done",
+   "tries": 1,
+   "reward": 0.0,
+   "reason": "failed",
+   "seconds": 3.037180125000077,
+   "finished": 1798243194.7778099,
+   "tokens_in": 279,
+   "tokens_out": 18986,
+   "answers": [
+    {
+     "Submission.lean": "import Task\nimport Std\n\nnamespace SortProof\n\ntheorem perm_refl : (l : List Nat) \u2192 l.Perm l\n  | [] => List.Perm.nil\n  | a :: as => by\n      apply List.Perm.cons\n      exact perm_refl as\n\ntheorem perm_cons (a : Nat) {l\u2081 l\u2082 : List Nat} (h : l\u2081.Perm l\u2082) :\n    (a :: l\u2081).Perm (a :: l\u2082) := by\n  apply List.Perm.cons\n  exact h\n\ntheorem perm_swap_adj (a b : Nat) (l : List Nat) :\n    (a :: b :: l).Perm (b :: a :: l) := by\n  apply List.Perm.swap <;> exact perm_refl l\n\ntheorem mem_place (x a : Nat) : \u2200 ys : List Nat,\n    a \u2208 place x ys \u2194 a = x \u2228 a \u2208 ys\n  | [] => by\n      simp [place]\n  | y :: ys => by\n      by_cases hxy : x \u2264 y\n      \u00b7 have hp : place x (y :: ys) = x :: y :: ys := by\n          simp [place, hxy]\n        rw [hp]\n        simp only [List.mem_cons]\n      \u00b7 have hp : place x (y :: ys) = y :: place x ys := by\n          simp [place, hxy]\n        rw [hp]\n        simp only [List.mem_cons]\n        rw [mem_place x a ys]\n        constructor\n        \u00b7 intro hmem\n          cases hmem with\n          | inl hay =>\n              exact Or.inr (Or.inl hay)\n          | inr hrec =>\n              cases hrec with\n              | inl hax =>\n                  exact Or.inl hax\n              | inr hays =>\n                  exact Or.inr (Or.inr hays)\n        \u00b7 intro hmem\n          cases hmem with\n          | inl hax =>\n              exact Or.inr (Or.inl hax)\n          | inr htail =>\n              cases htail with\n              | inl hay =>\n                  exact Or.inl hay\n              | inr hays =>\n                  exact Or.inr (Or.inr hays)\n\ntheorem pairwise_le_place (x : Nat) : \u2200 ys : List Nat,\n    ys.Pairwise (\u00b7 \u2264 \u00b7) \u2192 (place x ys).Pairwise (\u00b7 \u2264 \u00b7)\n  | [], _ => by\n      apply List.Pairwise.cons\n      \u00b7 intro b hb\n        cases hb\n      \u00b7 exact List.Pairwise.nil\n  | y :: ys, h => by\n      have hpair : (y :: ys).Pairwise (\u00b7 \u2264 \u00b7) := h\n      cases h with\n      | cons hhead htail =>\n          by_cases hxy : x \u2264 y\n          \u00b7 have hp : place x (y :: ys) = x :: y :: ys := by\n              simp [place, hxy]\n            rw [hp]\n            apply List.Pairwise.cons\n            \u00b7 intro b hb\n              simp only [List.mem_cons] at hb\n              cases hb with\n              | inl hby =>\n                  rw [hby]\n                  exact hxy\n              | inr hys =>\n                  exact Nat.le_trans hxy (hhead b hys)\n            \u00b7 exact hpair\n          \u00b7 have hyx : y \u2264 x := by\n              cases Nat.le_total x y with\n              | inl hxy' => exact False.elim (hxy hxy')\n              | inr hyx' => exact hyx'\n            have hp : place x (y :: ys) = y :: place x ys := by\n              simp [place, hxy]\n            rw [hp]\n            apply List.Pairwise.cons\n            \u00b7 intro b hb\n              have hmem : b = x \u2228 b \u2208 ys :=\n                (mem_place x b ys).mp hb\n              cases hmem with\n              | inl hbx =>\n                  rw [hbx]\n                  exact hyx\n              | inr hbys =>\n                  exact hhead b hbys\n            \u00b7 exact pairwise_le_place x ys htail\n\ntheorem place_perm (x : Nat) : \u2200 ys : List Nat,\n    (place x ys).Perm (x :: ys)\n  | [] => perm_refl [x]\n  | y :: ys => by\n      by_cases hxy : x \u2264 y\n      \u00b7 have hp : place x (y :: ys) = x :: y :: ys := by\n          simp [place, hxy]\n        rw [hp]\n        exact perm_refl (x :: y :: ys)\n      \u00b7 have hp : place x (y :: ys) = y :: place x ys := by\n          simp [place, hxy]\n        rw [hp]\n        exact List.Perm.trans\n          (perm_cons y (place_perm x ys))\n          (perm_swap_adj y x ys)\n\ntheorem sort_pairwise : \u2200 xs : List Nat,\n    (sort xs).Pairwise (\u00b7 \u2264 \u00b7)\n  | [] => List.Pairwise.nil\n  | x :: xs => pairwise_le_place x (sort xs) (sort_pairwise xs)\n\ntheorem sort_perm : \u2200 xs : List Nat,\n    (sort xs).Perm xs\n  | [] => perm_refl []\n  | x :: xs =>\n      List.Perm.trans\n        (place_perm x (sort xs))\n        (perm_cons x (sort_perm xs))\n\nend SortProof\n\ntheorem solution : Goal := by\n  intro xs\n  exact And.intro (SortProof.sort_pairwise xs) (SortProof.sort_perm xs)\n"
+    }
+   ]
+  },
+  {
+   "task": "insertion-sort",
+   "attempt": 2,
+   "state": "done",
+   "tries": 1,
+   "reward": 0.0,
+   "reason": "failed",
+   "seconds": 3.0260447499999827,
+   "finished": 1798243275.5439138,
+   "tokens_in": 279,
+   "tokens_out": 23326,
+   "answers": [
+    {
+     "Submission.lean": "import Task\nimport Std\n\nprivate theorem perm_refl (as : List Nat) : as.Perm as := by\n  induction as with\n  | nil => exact List.Perm.nil\n  | cons a as ih => exact List.Perm.cons a ih\n\nprivate theorem mem_place_elim (x : Nat) : \u2200 (ys : List Nat) (z : Nat),\n    z \u2208 place x ys \u2192 z = x \u2228 z \u2208 ys := by\n  intro ys\n  induction ys with\n  | nil =>\n      intro z hz\n      have hp : place x [] = [x] := by simp [place]\n      rw [hp] at hz\n      rcases List.mem_cons.mp hz with hzx | hnil\n      \u00b7 exact Or.inl hzx\n      \u00b7 cases hnil\n  | cons y ys ih =>\n      intro z hz\n      by_cases hxy : x \u2264 y\n      \u00b7 have hp : place x (y :: ys) = x :: y :: ys := by\n          simp [place, hxy]\n        rw [hp] at hz\n        rcases List.mem_cons.mp hz with hzx | hztail\n        \u00b7 exact Or.inl hzx\n        \u00b7 exact Or.inr hztail\n      \u00b7 have hp : place x (y :: ys) = y :: place x ys := by\n          simp [place, hxy]\n        rw [hp] at hz\n        rcases List.mem_cons.mp hz with hzy | hzp\n        \u00b7 exact Or.inr (List.mem_cons.mpr (Or.inl hzy))\n        \u00b7 rcases ih z hzp with hzx | hzys\n          \u00b7 exact Or.inl hzx\n          \u00b7 exact Or.inr (List.mem_cons.mpr (Or.inr hzys))\n\nprivate theorem pairwise_place (x : Nat) : \u2200 (ys : List Nat),\n    List.Pairwise (\u00b7 \u2264 \u00b7) ys \u2192\n    List.Pairwise (\u00b7 \u2264 \u00b7) (place x ys) := by\n  intro ys\n  induction ys with\n  | nil =>\n      intro _\n      have hp : place x [] = [x] := by simp [place]\n      rw [hp]\n      constructor\n      \u00b7 intro z hz\n        cases hz\n      \u00b7 exact \u27e8\u27e9\n  | cons y ys ih =>\n      intro h\n      rcases h with \u27e8hy, htail\u27e9\n      by_cases hxy : x \u2264 y\n      \u00b7 have hp : place x (y :: ys) = x :: y :: ys := by\n          simp [place, hxy]\n        rw [hp]\n        constructor\n        \u00b7 intro z hz\n          rcases List.mem_cons.mp hz with hzy | hzys\n          \u00b7 rw [hzy]\n            exact hxy\n          \u00b7 exact Nat.le_trans hxy (hy z hzys)\n        \u00b7 exact \u27e8hy, htail\u27e9\n      \u00b7 have hp : place x (y :: ys) = y :: place x ys := by\n          simp [place, hxy]\n        rw [hp]\n        constructor\n        \u00b7 intro z hz\n          rcases mem_place_elim x ys z hz with hzx | hzys\n          \u00b7 rw [hzx]\n            exact Nat.le_of_lt (Nat.lt_of_not_le hxy)\n          \u00b7 exact hy z hzys\n        \u00b7 exact ih htail\n\nprivate theorem perm_place (x : Nat) : \u2200 (ys : List Nat),\n    (place x ys).Perm (x :: ys) := by\n  intro ys\n  induction ys with\n  | nil =>\n      have hp : place x [] = [x] := by simp [place]\n      rw [hp]\n      exact List.Perm.cons x List.Perm.nil\n  | cons y ys ih =>\n      by_cases hxy : x \u2264 y\n      \u00b7 have hp : place x (y :: ys) = x :: y :: ys := by\n          simp [place, hxy]\n        rw [hp]\n        exact perm_refl (x :: y :: ys)\n      \u00b7 have hp : place x (y :: ys) = y :: place x ys := by\n          simp [place, hxy]\n        rw [hp]\n        have h1 : List.Perm (y :: place x ys) (y :: x :: ys) :=\n          List.Perm.cons y ih\n        have h2 : List.Perm (y :: x :: ys) (x :: y :: ys) :=\n          List.Perm.swap x y\n        exact List.Perm.trans h1 h2\n\ntheorem solution : Goal := by\n  intro xs\n  induction xs with\n  | nil =>\n      constructor\n      \u00b7 exact \u27e8\u27e9\n      \u00b7 exact List.Perm.nil\n  | cons a as ih =>\n      have hs := pairwise_place a (sort as) ih.1\n      have hp1 := perm_place a (sort as)\n      have hp2 := List.Perm.cons a ih.2\n      have hp := List.Perm.trans hp1 hp2\n      constructor\n      \u00b7 simpa [sort] using hs\n      \u00b7 simpa [sort] using hp\n"
+    }
+   ]
+  },
+  {
+   "task": "insertion-sort",
+   "attempt": 3,
+   "state": "done",
+   "tries": 1,
+   "reward": 0.0,
+   "reason": "failed",
+   "seconds": 2.3370245830001295,
+   "finished": 1798243300.617606,
+   "tokens_in": 279,
+   "tokens_out": 18200,
+   "answers": [
+    {
+     "Submission.lean": "import Task\n\ntheorem pairwise_head_le {a : Nat} {l : List Nat}\n    (h : (a :: l).Pairwise (\u00b7 \u2264 \u00b7)) : \u2200 b, b \u2208 l \u2192 a \u2264 b := by\n  cases h with\n  | cons hall _ => exact hall\n\ntheorem pairwise_tail_le {a : Nat} {l : List Nat}\n    (h : (a :: l).Pairwise (\u00b7 \u2264 \u00b7)) : l.Pairwise (\u00b7 \u2264 \u00b7) := by\n  cases h with\n  | cons _ htail => exact htail\n\ntheorem mem_place (x z : Nat) : \u2200 l : List Nat,\n    z \u2208 place x l \u2194 z = x \u2228 z \u2208 l := by\n  intro l\n  induction l with\n  | nil =>\n      simp [place]\n  | cons y ys ih =>\n      change z \u2208 (if x \u2264 y then x :: y :: ys else y :: place x ys) \u2194\n        z = x \u2228 z \u2208 y :: ys\n      by_cases hxy : x \u2264 y\n      \u00b7 rw [if_pos hxy]\n        simp\n      \u00b7 rw [if_neg hxy]\n        simp only [List.mem_cons]\n        rw [ih]\n        constructor\n        \u00b7 intro h\n          cases h with\n          | inl hzy => exact Or.inr (Or.inl hzy)\n          | inr hxz =>\n              cases hxz with\n              | inl hzx => exact Or.inl hzx\n              | inr hzys => exact Or.inr (Or.inr hzys)\n        \u00b7 intro h\n          cases h with\n          | inl hzx => exact Or.inr (Or.inl hzx)\n          | inr hyz =>\n              cases hyz with\n              | inl hzy => exact Or.inl hzy\n              | inr hzys => exact Or.inr (Or.inr hzys)\n\ntheorem place_pairwise (x : Nat) : \u2200 l : List Nat,\n    l.Pairwise (\u00b7 \u2264 \u00b7) \u2192 (place x l).Pairwise (\u00b7 \u2264 \u00b7) := by\n  intro l\n  induction l with\n  | nil =>\n      intro _\n      change [x].Pairwise (\u00b7 \u2264 \u00b7)\n      apply List.Pairwise.cons\n      \u00b7 intro b hb\n        cases hb\n      \u00b7 exact List.Pairwise.nil\n  | cons y ys ih =>\n      intro h\n      have htail : ys.Pairwise (\u00b7 \u2264 \u00b7) := pairwise_tail_le h\n      have hhead : \u2200 b, b \u2208 ys \u2192 y \u2264 b := pairwise_head_le h\n      have hplace : (place x ys).Pairwise (\u00b7 \u2264 \u00b7) := ih htail\n      change (if x \u2264 y then x :: y :: ys else y :: place x ys).Pairwise (\u00b7 \u2264 \u00b7)\n      by_cases hxy : x \u2264 y\n      \u00b7 rw [if_pos hxy]\n        apply List.Pairwise.cons\n        \u00b7 intro z hz\n          simp at hz\n          cases hz with\n          | inl hzy =>\n              rw [hzy]\n              exact hxy\n          | inr hzys =>\n              exact Nat.le_trans hxy (hhead z hzys)\n        \u00b7 exact h\n      \u00b7 rw [if_neg hxy]\n        have hyx : y \u2264 x := by\n          cases Nat.le_total y x with\n          | inl hyx => exact hyx\n          | inr hxy' => exact absurd hxy' hxy\n        apply List.Pairwise.cons\n        \u00b7 intro z hz\n          have hm : z = x \u2228 z \u2208 ys := (mem_place x z ys).mp hz\n          cases hm with\n          | inl hzx =>\n              rw [hzx]\n              exact hyx\n          | inr hzys =>\n              exact hhead z hzys\n        \u00b7 exact hplace\n\ntheorem perm_refl_nat (l : List Nat) : l.Perm l := by\n  induction l with\n  | nil => exact List.Perm.nil\n  | cons a as ih => exact List.Perm.cons a ih\n\ntheorem place_perm (x : Nat) : \u2200 l : List Nat,\n    (place x l).Perm (x :: l) := by\n  intro l\n  induction l with\n  | nil =>\n      change [x].Perm [x]\n      exact perm_refl_nat [x]\n  | cons y ys ih =>\n      change (if x \u2264 y then x :: y :: ys else y :: place x ys).Perm\n        (x :: y :: ys)\n      by_cases hxy : x \u2264 y\n      \u00b7 rw [if_pos hxy]\n        exact perm_refl_nat (x :: y :: ys)\n      \u00b7 rw [if_neg hxy]\n        have h1 : (y :: place x ys).Perm (y :: x :: ys) :=\n          List.Perm.cons y ih\n        have h2 : (y :: x :: ys).Perm (x :: y :: ys) :=\n          List.Perm.swap y x ys\n        exact List.Perm.trans h1 h2\n\ntheorem sort_pairwise (xs : List Nat) :\n    (sort xs).Pairwise (\u00b7 \u2264 \u00b7) := by\n  induction xs with\n  | nil => exact List.Pairwise.nil\n  | cons x xs ih =>\n      change (place x (sort xs)).Pairwise (\u00b7 \u2264 \u00b7)\n      exact place_pairwise x (sort xs) ih\n\ntheorem sort_perm (xs : List Nat) : (sort xs).Perm xs := by\n  induction xs with\n  | nil => exact List.Perm.nil\n  | cons x xs ih =>\n      change (place x (sort xs)).Perm (x :: xs)\n      have h1 : (place x (sort xs)).Perm (x :: sort xs) :=\n        place_perm x (sort xs)\n      have h2 : (x :: sort xs).Perm (x :: xs) :=\n        List.Perm.cons x ih\n      exact List.Perm.trans h1 h2\n\ntheorem solution : Goal := by\n  intro xs\n  constructor\n  \u00b7 exact sort_pairwise xs\n  \u00b7 exact sort_perm xs\n"
+    }
+   ]
+  },
+  {
+   "task": "insertion-sort",
+   "attempt": 4,
+   "state": "done",
+   "tries": 1,
+   "reward": 0.0,
+   "reason": "failed",
+   "seconds": 3.6867957460001435,
+   "finished": 1798243359.648639,
+   "tokens_in": 279,
+   "tokens_out": 19658,
+   "answers": [
+    {
+     "Submission.lean": "import Task\nimport Std\n\nprivate theorem perm_refl (l : List Nat) : List.Perm l l := by\n  induction l with\n  | nil => exact List.Perm.nil\n  | cons a l ih => exact List.Perm.cons ih\n\nprivate theorem perm_swap (a b : Nat) (l : List Nat) :\n    List.Perm (a :: b :: l) (b :: a :: l) := by\n  apply List.Perm.swap\n  exact perm_refl l\n\nprivate theorem mem_place (x a : Nat) (l : List Nat) :\n    a \u2208 place x l \u2194 a = x \u2228 a \u2208 l := by\n  induction l generalizing a with\n  | nil => simp [place]\n  | cons y ys ih =>\n      by_cases h : x \u2264 y\n      \u00b7 have hp : place x (y :: ys) = x :: y :: ys := by simp [place, h]\n        rw [hp]\n        simp only [List.mem_cons]\n      \u00b7 have hp : place x (y :: ys) = y :: place x ys := by simp [place, h]\n        rw [hp]\n        simp only [List.mem_cons]\n        rw [ih a]\n        constructor\n        \u00b7 intro hh\n          rcases hh with hy | (hx | hmem)\n          \u00b7 exact Or.inr (Or.inl hy)\n          \u00b7 exact Or.inl hx\n          \u00b7 exact Or.inr (Or.inr hmem)\n        \u00b7 intro hh\n          rcases hh with hx | (hy | hmem)\n          \u00b7 exact Or.inr (Or.inl hx)\n          \u00b7 exact Or.inl hy\n          \u00b7 exact Or.inr (Or.inr hmem)\n\nprivate theorem place_perm (x : Nat) (l : List Nat) :\n    List.Perm (place x l) (x :: l) := by\n  induction l generalizing x with\n  | nil => exact perm_refl [x]\n  | cons y ys ih =>\n      by_cases h : x \u2264 y\n      \u00b7 have hp : place x (y :: ys) = x :: y :: ys := by simp [place, h]\n        rw [hp]\n        exact perm_refl (x :: y :: ys)\n      \u00b7 have hp : place x (y :: ys) = y :: place x ys := by simp [place, h]\n        rw [hp]\n        have h1 : List.Perm (y :: place x ys) (y :: x :: ys) := by\n          apply List.Perm.cons\n          exact ih x\n        exact List.Perm.trans h1 (perm_swap y x ys)\n\nprivate theorem place_sorted (l : List Nat) :\n    \u2200 x : Nat, List.Pairwise (fun a b : Nat => a \u2264 b) l \u2192\n      List.Pairwise (fun a b : Nat => a \u2264 b) (place x l) := by\n  induction l with\n  | nil =>\n      intro x _\n      apply List.Pairwise.cons\n      \u00b7 intro b hb\n        cases hb\n      \u00b7 exact List.Pairwise.nil\n  | cons y ys ih =>\n      intro x hl\n      cases hl with\n      | cons hy hys =>\n          by_cases hxy : x \u2264 y\n          \u00b7 have hp : place x (y :: ys) = x :: y :: ys := by simp [place, hxy]\n            rw [hp]\n            apply List.Pairwise.cons\n            \u00b7 intro b hb\n              rcases (List.mem_cons.mp hb) with rfl | hb_ys\n              \u00b7 exact hxy\n              \u00b7 exact Nat.le_trans hxy (hy b hb_ys)\n            \u00b7 exact List.Pairwise.cons hy hys\n          \u00b7 have hp : place x (y :: ys) = y :: place x ys := by simp [place, hxy]\n            rw [hp]\n            apply List.Pairwise.cons\n            \u00b7 intro b hb\n              have hb' : b = x \u2228 b \u2208 ys := (mem_place x b ys).mp hb\n              rcases hb' with rfl | hb_ys\n              \u00b7 omega\n              \u00b7 exact hy b hb_ys\n            \u00b7 exact ih x hys\n\nprivate theorem sort_sorted (xs : List Nat) :\n    List.Pairwise (fun a b : Nat => a \u2264 b) (sort xs) := by\n  induction xs with\n  | nil => exact List.Pairwise.nil\n  | cons x xs ih =>\n      exact place_sorted (sort xs) x ih\n\nprivate theorem sort_perm (xs : List Nat) :\n    List.Perm (sort xs) xs := by\n  induction xs with\n  | nil => exact List.Perm.nil\n  | cons x xs ih =>\n      have h1 : List.Perm (place x (sort xs)) (x :: sort xs) :=\n        place_perm x (sort xs)\n      have h2 : List.Perm (x :: sort xs) (x :: xs) := by\n        apply List.Perm.cons\n        exact ih\n      exact List.Perm.trans h1 h2\n\ntheorem solution : Goal := by\n  intro xs\n  exact \u27e8sort_sorted xs, sort_perm xs\u27e9\n"
+    }
+   ]
+  },
+  {
+   "task": "run-length",
+   "attempt": 0,
+   "state": "done",
+   "tries": 1,
+   "reward": 0.0,
+   "reason": "failed",
+   "seconds": 2.2918691279999166,
+   "finished": 1798243121.230311,
+   "tokens_in": 326,
+   "tokens_out": 11891,
+   "answers": [
+    {
+     "Submission.lean": "import Task\n\ntheorem solution : Goal := by\n  intro xs\n  induction xs with\n  | nil => rfl\n  | cons x xs ih =>\n      change decode\n        (match encode xs with\n          | [] => [(x, 1)]\n          | (y, n) :: rest =>\n              if x = y then (y, n + 1) :: rest\n              else (x, 1) :: (y, n) :: rest) = x :: xs\n      cases henc : encode xs with\n      | nil =>\n          rw [henc] at ih\n          change [] = xs at ih\n          have hxs : xs = [] := ih.symm\n          rw [hxs]\n          rfl\n      | cons p rest =>\n          cases p with\n          | mk y n =>\n              rw [henc] at ih\n              have hdec : List.replicate n y ++ decode rest = xs := ih\n              by_cases hxy : x = y\n              \u00b7 rw [if_pos hxy]\n                calc\n                  decode ((y, n + 1) :: rest)\n                      = List.replicate (n + 1) y ++ decode rest := rfl\n                  _ = (y :: List.replicate n y) ++ decode rest := rfl\n                  _ = y :: (List.replicate n y ++ decode rest) := rfl\n                  _ = y :: xs := by rw [hdec]\n                  _ = x :: xs := by rw [hxy]\n              \u00b7 rw [if_neg hxy]\n                calc\n                  decode ((x, 1) :: (y, n) :: rest)\n                      = List.replicate 1 x ++ decode ((y, n) :: rest) := rfl\n                  _ = x :: decode ((y, n) :: rest) := rfl\n                  _ = x :: xs := by rw [ih]\n"
+    }
+   ]
+  },
+  {
+   "task": "run-length",
+   "attempt": 1,
+   "state": "done",
+   "tries": 1,
+   "reward": 0.0,
+   "reason": "failed",
+   "seconds": 2.6550385750001624,
+   "finished": 1798243190.1800106,
+   "tokens_in": 326,
+   "tokens_out": 13095,
+   "answers": [
+    {
+     "Submission.lean": "import Task\n\ntheorem solution : Goal := by\n  intro xs\n  induction xs with\n  | nil => rfl\n  | cons x xs ih =>\n      change decode\n        (match encode xs with\n          | [] => [(x, 1)]\n          | (y, n) :: rest =>\n              if x = y then (y, n + 1) :: rest\n              else (x, 1) :: (y, n) :: rest) = x :: xs\n      cases h : encode xs with\n      | nil =>\n          have hxs : xs = [] := by\n            have hdec : decode [] = xs := by\n              simpa [h] using ih\n            exact hdec.symm\n          rw [hxs]\n          rfl\n      | cons p rest =>\n          cases p with\n          | mk y n =>\n              have hdec : decode ((y, n) :: rest) = xs := by\n                simpa [h] using ih\n              by_cases hxy : x = y\n              \u00b7 rw [if_pos hxy]\n                rw [\u2190 hdec, hxy]\n                rfl\n              \u00b7 rw [if_neg hxy]\n                rw [\u2190 hdec]\n                rfl\n"
+    }
+   ]
+  },
+  {
+   "task": "run-length",
+   "attempt": 2,
+   "state": "done",
+   "tries": 1,
+   "reward": 1.0,
+   "reason": "passed",
+   "seconds": 9.356647792999865,
+   "finished": 1798243235.2666261,
+   "tokens_in": 326,
+   "tokens_out": 9266,
+   "answers": [
+    {
+     "Submission.lean": "import Task\n\ntheorem solution : Goal := by\n  intro xs\n  induction xs with\n  | nil => rfl\n  | cons x xs ih =>\n      cases h : encode xs with\n      | nil =>\n          have hxs : xs = [] := by\n            have h' := ih\n            rw [h] at h'\n            exact h'.symm\n          rw [hxs]\n          simp [encode, decode]\n      | cons p rest =>\n          cases p with\n          | mk y n =>\n              have hrep : List.replicate n y ++ decode rest = xs := by\n                have h' := ih\n                rw [h] at h'\n                simpa [decode] using h'\n              have henc : encode (x :: xs) =\n                  (if x = y then (y, n + 1) :: rest\n                   else (x, 1) :: (y, n) :: rest) := by\n                simp [encode, h]\n              rw [henc]\n              by_cases hxy : x = y\n              \u00b7 rw [if_pos hxy]\n                change y :: (List.replicate n y ++ decode rest) = x :: xs\n                rw [hrep, hxy]\n              \u00b7 rw [if_neg hxy]\n                change x :: (List.replicate n y ++ decode rest) = x :: xs\n                rw [hrep]\n"
+    }
+   ]
+  },
+  {
+   "task": "run-length",
+   "attempt": 3,
+   "state": "done",
+   "tries": 1,
+   "reward": 0.0,
+   "reason": "failed",
+   "seconds": 3.2150471810000454,
+   "finished": 1798243283.2168207,
+   "tokens_in": 326,
+   "tokens_out": 11010,
+   "answers": [
+    {
+     "Submission.lean": "import Task\nimport Std\n\ntheorem decode_encode (xs : List Nat) : decode (encode xs) = xs := by\n  induction xs with\n  | nil => rfl\n  | cons x xs ih =>\n      dsimp only [encode]\n      generalize h : encode xs = e\n      cases e with\n      | nil =>\n          have hxs : xs = [] := by\n            rw [h] at ih\n            exact ih.symm\n          subst xs\n          rfl\n      | cons p rest =>\n          rcases p with \u27e8y, n\u27e9\n          have hdec : decode ((y, n) :: rest) = xs := by\n            rw [h] at ih\n            exact ih\n          by_cases hxy : x = y\n          \u00b7 subst y\n            rw [if_pos rfl]\n            change x :: decode ((x, n) :: rest) = x :: xs\n            rw [hdec]\n          \u00b7 rw [if_neg hxy]\n            change x :: decode ((y, n) :: rest) = x :: xs\n            rw [hdec]\n\ntheorem solution : Goal := by\n  intro xs\n  exact decode_encode xs\n"
+    }
+   ]
+  },
+  {
+   "task": "run-length",
+   "attempt": 4,
+   "state": "done",
+   "tries": 1,
+   "reward": 0.0,
+   "reason": "failed",
+   "seconds": 2.3303841930001,
+   "finished": 1798243372.6183307,
+   "tokens_in": 326,
+   "tokens_out": 16873,
+   "answers": [
+    {
+     "Submission.lean": "import Task\n\nprivate theorem encode_eq_nil_imp (xs : List Nat) :\n    encode xs = [] \u2192 xs = [] := by\n  cases xs with\n  | nil =>\n      intro _\n      rfl\n  | cons x xs =>\n      intro h\n      unfold encode at h\n      cases hx : encode xs with\n      | nil =>\n          rw [hx] at h\n          cases h\n      | cons p rest =>\n          cases p with\n          | mk y n =>\n              rw [hx] at h\n              by_cases hxy : x = y\n              \u00b7 rw [if_pos hxy] at h\n                cases h\n              \u00b7 rw [if_neg hxy] at h\n                cases h\n\nprivate theorem decode_encode_aux :\n    \u2200 xs : List Nat, decode (encode xs) = xs := by\n  intro xs\n  induction xs with\n  | nil => rfl\n  | cons x xs ih =>\n      cases h : encode xs with\n      | nil =>\n          have hxs : xs = [] := encode_eq_nil_imp xs h\n          subst xs\n          rfl\n      | cons p rest =>\n          cases p with\n          | mk y n =>\n              rw [h] at ih\n              change List.replicate n y ++ decode rest = xs at ih\n              unfold encode\n              rw [h]\n              by_cases hxy : x = y\n              \u00b7 rw [if_pos hxy]\n                change List.replicate (n + 1) y ++ decode rest = x :: xs\n                rw [hxy]\n                change y :: (List.replicate n y ++ decode rest) = y :: xs\n                rw [ih] <;> rfl\n              \u00b7 rw [if_neg hxy]\n                change List.replicate 1 x ++\n                    (List.replicate n y ++ decode rest) = x :: xs\n                rw [ih] <;> rfl\n\ntheorem solution : Goal := decode_encode_aux\n"
+    }
+   ]
+  },
+  {
+   "task": "stale-worker",
+   "attempt": 0,
+   "state": "done",
+   "tries": 1,
+   "reward": 1.0,
+   "reason": "passed",
+   "seconds": 8.748617816999968,
+   "finished": 1798243134.7694852,
+   "tokens_in": 404,
+   "tokens_out": 14063,
+   "answers": [
+    {
+     "Submission.lean": "import Task\n\ndef JobInv (j : Job) : Prop :=\n  match j.result, j.holder with\n  | none, none => True\n  | none, some h => h + 1 = j.next\n  | some r, _ => r + 1 = j.next\n\ntheorem inv_init : JobInv {} := by\n  simp [JobInv]\n\ntheorem inv_claim (j : Job) (h : JobInv j) :\n    JobInv (step j Event.claim) := by\n  cases hr : j.result with\n  | some r =>\n      have hs : step j Event.claim = j := by\n        simp [step, hr]\n      rw [hs]\n      exact h\n  | none =>\n      have hs : step j Event.claim =\n          { j with next := j.next + 1, holder := some j.next } := by\n        simp [step, hr]\n      rw [hs]\n      simp [JobInv, hr]\n\ntheorem inv_finish (j : Job) (token : Nat) (h : JobInv j) :\n    JobInv (step j (Event.finish token)) := by\n  cases hr : j.result with\n  | some r =>\n      have hs : step j (Event.finish token) = j := by\n        simp [step, hr]\n      rw [hs]\n      exact h\n  | none =>\n      cases hh : j.holder with\n      | none =>\n          have hs : step j (Event.finish token) = j := by\n            simp [step, hr, hh]\n          rw [hs]\n          exact h\n      | some held =>\n          by_cases heq : held = token\n          \u00b7 have hs : step j (Event.finish token) =\n                { j with result := some token } := by\n              simp [step, hr, hh, heq]\n            have hrel : held + 1 = j.next := by\n              simpa [JobInv, hr, hh] using h\n            rw [hs]\n            have ht : token = held := heq.symm\n            simpa [JobInv, ht] using hrel\n          \u00b7 have hs : step j (Event.finish token) = j := by\n              simp [step, hr, hh, heq]\n            rw [hs]\n            exact h\n\ntheorem inv_step (j : Job) (e : Event) (h : JobInv j) :\n    JobInv (step j e) := by\n  cases e with\n  | claim => exact inv_claim j h\n  | finish token => exact inv_finish j token h\n\ntheorem inv_foldl (events : List Event) :\n    \u2200 (j : Job), JobInv j \u2192 JobInv (events.foldl step j) := by\n  induction events with\n  | nil =>\n      intro j h\n      exact h\n  | cons e es ih =>\n      intro j h\n      exact ih (step j e) (inv_step j e h)\n\ntheorem solution : Goal := by\n  intro events token hres\n  have hinv : JobInv (events.foldl step {}) :=\n    inv_foldl events {} inv_init\n  simpa [JobInv, hres] using hinv\n"
+    }
+   ]
+  },
+  {
+   "task": "stale-worker",
+   "attempt": 1,
+   "state": "done",
+   "tries": 1,
+   "reward": 1.0,
+   "reason": "passed",
+   "seconds": 9.489116635000073,
+   "finished": 1798243188.5524197,
+   "tokens_in": 404,
+   "tokens_out": 6885,
+   "answers": [
+    {
+     "Submission.lean": "import Task\n\nprivate def JobInv (j : Job) : Prop :=\n  (\u2200 t, j.holder = some t \u2192 t + 1 = j.next) \u2227\n  (\u2200 t, j.result = some t \u2192 t + 1 = j.next)\n\nprivate theorem jobInv_init : JobInv {} := by\n  constructor\n  \u00b7 intro t h\n    cases h\n  \u00b7 intro t h\n    cases h\n\nprivate theorem jobInv_step (j : Job) (e : Event) (h : JobInv j) :\n    JobInv (step j e) := by\n  cases e with\n  | claim =>\n      cases hres : j.result with\n      | none =>\n          have hstep :\n              step j Event.claim =\n                { j with next := j.next + 1, holder := some j.next } := by\n            simp [step, hres]\n          rw [hstep]\n          constructor\n          \u00b7 intro t ht\n            injection ht with heq\n            cases heq\n            rfl\n          \u00b7 intro t ht\n            rw [hres] at ht\n            cases ht\n      | some r =>\n          have hstep : step j Event.claim = j := by\n            simp [step, hres]\n          rw [hstep]\n          exact h\n  | finish token =>\n      cases hres : j.result with\n      | some r =>\n          have hstep : step j (Event.finish token) = j := by\n            simp [step, hres]\n          rw [hstep]\n          exact h\n      | none =>\n          by_cases hh : j.holder = some token\n          \u00b7 have hstep :\n                step j (Event.finish token) =\n                  { j with result := some token } := by\n              simp [step, hres, hh]\n            have ht : token + 1 = j.next := h.1 token hh\n            rw [hstep]\n            constructor\n            \u00b7 intro u hu\n              exact h.1 u hu\n            \u00b7 intro u hu\n              injection hu with heq\n              cases heq\n              exact ht\n          \u00b7 have hstep : step j (Event.finish token) = j := by\n              simp [step, hres, hh]\n            rw [hstep]\n            exact h\n\nprivate theorem jobInv_foldl_aux (events : List Event) :\n    \u2200 (j : Job), JobInv j \u2192 JobInv (List.foldl step j events) := by\n  induction events with\n  | nil =>\n      intro j hj\n      exact hj\n  | cons e es ih =>\n      intro j hj\n      exact ih (step j e) (jobInv_step j e hj)\n\nprivate theorem jobInv_foldl (events : List Event) :\n    JobInv (events.foldl step {}) :=\n  jobInv_foldl_aux events {} jobInv_init\n\ntheorem solution : Goal := by\n  intro events token h\n  have hi := jobInv_foldl events\n  exact hi.2 token h\n"
+    }
+   ]
+  },
+  {
+   "task": "stale-worker",
+   "attempt": 2,
+   "state": "done",
+   "tries": 1,
+   "reward": 0.0,
+   "reason": "failed",
+   "seconds": 2.857411623999951,
+   "finished": 1798243232.5505176,
+   "tokens_in": 404,
+   "tokens_out": 7347,
+   "answers": [
+    {
+     "Submission.lean": "import Task\n\n/-- Reachable states have a holder token and a result token consistent with `next`. -/\ndef Inv (job : Job) : Prop :=\n  (\u2200 h, job.holder = some h \u2192 h + 1 = job.next) \u2227\n  (\u2200 t, job.result = some t \u2192 t + 1 = job.next)\n\ntheorem inv_init : Inv ({} : Job) := by\n  constructor\n  \u00b7 intro h hh\n    contradiction\n  \u00b7 intro t ht\n    contradiction\n\ntheorem inv_step (job : Job) (event : Event) (hj : Inv job) :\n    Inv (step job event) := by\n  rcases hj with \u27e8hholder, hresult\u27e9\n  cases event with\n  | claim =>\n      cases resultEq : job.result with\n      | none =>\n          have hstep :\n              step job Event.claim =\n                { job with next := job.next + 1, holder := some job.next } := by\n            simp [step, resultEq]\n          rw [hstep]\n          constructor\n          \u00b7 intro h hh\n            injection hh with hh'\n            subst h\n            rfl\n          \u00b7 intro t ht\n            contradiction\n      | some r =>\n          have hstep : step job Event.claim = job := by\n            simp [step, resultEq]\n          rw [hstep]\n          exact \u27e8hholder, hresult\u27e9\n  | finish token =>\n      cases resultEq : job.result with\n      | some r =>\n          have hstep : step job (Event.finish token) = job := by\n            simp [step, resultEq]\n          rw [hstep]\n          exact \u27e8hholder, hresult\u27e9\n      | none =>\n          by_cases holderEq : job.holder = some token\n          \u00b7 have hstep :\n                step job (Event.finish token) =\n                  { job with result := some token } := by\n              simp [step, resultEq, holderEq]\n            rw [hstep]\n            constructor\n            \u00b7 intro h hh\n              exact hholder h hh\n            \u00b7 intro t ht\n              injection ht with ht'\n              subst t\n              exact hholder token holderEq\n          \u00b7 have hstep : step job (Event.finish token) = job := by\n              simp [step, resultEq, holderEq]\n            rw [hstep]\n            exact \u27e8hholder, hresult\u27e9\n\ntheorem inv_foldl (events : List Event) :\n    \u2200 (job : Job), Inv job \u2192 Inv (events.foldl step job) := by\n  induction events with\n  | nil =>\n      intro job hj\n      exact hj\n  | cons event rest ih =>\n      intro job hj\n      exact ih (step job event) (inv_step job event hj)\n\ntheorem solution : Goal := by\n  intro events token hresult\n  have hinv : Inv (events.foldl step ({} : Job)) :=\n    inv_foldl events ({} : Job) inv_init\n  exact hinv.2 token hresult\n"
+    }
+   ]
+  },
+  {
+   "task": "stale-worker",
+   "attempt": 3,
+   "state": "done",
+   "tries": 1,
+   "reward": 0.0,
+   "reason": "failed",
+   "seconds": 2.379993481000156,
+   "finished": 1798243324.697537,
+   "tokens_in": 404,
+   "tokens_out": 12494,
+   "answers": [
+    {
+     "Submission.lean": "import Task\n\ndef Inv (j : Job) : Prop :=\n  (\u2200 h : Nat, j.holder = some h \u2192 h + 1 = j.next) \u2227\n  (\u2200 r : Nat, j.result = some r \u2192 r + 1 = j.next)\n\ntheorem inv_init : Inv {} := by\n  unfold Inv\n  constructor\n  \u00b7 intro h hh\n    cases hh\n  \u00b7 intro r hr\n    cases hr\n\ntheorem inv_step (j : Job) (e : Event) (hj : Inv j) :\n    Inv (step j e) := by\n  cases e with\n  | claim =>\n      cases hr : j.result with\n      | some r =>\n          simp [step, hr]\n          exact hj\n      | none =>\n          simp [step, hr]\n          unfold Inv\n          constructor\n          \u00b7 intro h hh\n            cases hh\n            rfl\n          \u00b7 intro r hr'\n            rw [hr] at hr'\n            cases hr'\n  | finish token =>\n      by_cases hc : j.result.isNone \u2227 j.holder = some token\n      \u00b7 simp [step, hc]\n        unfold Inv\n        constructor\n        \u00b7 exact hj.1\n        \u00b7 intro r hr'\n          cases hr'\n          exact hj.1 token hc.2\n      \u00b7 simp [step, hc]\n        exact hj\n\ntheorem inv_fold (events : List Event) :\n    \u2200 (j : Job), Inv j \u2192 Inv (events.foldl step j) := by\n  induction events with\n  | nil =>\n      intro j hj\n      exact hj\n  | cons e es ih =>\n      intro j hj\n      exact ih (step j e) (inv_step j e hj)\n\ntheorem solution : Goal := by\n  intro events token h\n  have hi : Inv (events.foldl step {}) := inv_fold events {} inv_init\n  exact hi.2 token h\n"
+    }
+   ]
+  },
+  {
+   "task": "stale-worker",
+   "attempt": 4,
+   "state": "done",
+   "tries": 1,
+   "reward": 0.0,
+   "reason": "failed",
+   "seconds": 2.356349893000015,
+   "finished": 1798243417.405638,
+   "tokens_in": 404,
+   "tokens_out": 16219,
+   "answers": [
+    {
+     "Submission.lean": "import Task\n\ndef Invariant (job : Job) : Prop :=\n  (\u2200 t : Nat, job.holder = some t \u2192 t + 1 = job.next) \u2227\n  (\u2200 t : Nat, job.result = some t \u2192 t + 1 = job.next)\n\ntheorem invariant_init : Invariant ({} : Job) := by\n  constructor\n  \u00b7 intro t ht\n    cases ht\n  \u00b7 intro t ht\n    cases ht\n\ntheorem invariant_step (job : Job) (ev : Event) (hjob : Invariant job) :\n    Invariant (step job ev) := by\n  rcases hjob with \u27e8hholder, hresult\u27e9\n  cases ev with\n  | claim =>\n      dsimp [step]\n      by_cases hsome : job.result.isSome\n      \u00b7 rw [if_pos hsome]\n        exact \u27e8hholder, hresult\u27e9\n      \u00b7 rw [if_neg hsome]\n        cases hres : job.result with\n        | some r =>\n            exfalso\n            apply hsome\n            rw [hres]\n            rfl\n        | none =>\n            constructor\n            \u00b7 intro t ht\n              change some job.next = some t at ht\n              injection ht with hnext\n              subst t\n              rfl\n            \u00b7 intro t ht\n              change job.result = some t at ht\n              rw [hres] at ht\n              cases ht\n  | finish token =>\n      dsimp [step]\n      by_cases hdone : job.result.isNone \u2227 job.holder = some token\n      \u00b7 rw [if_pos hdone]\n        constructor\n        \u00b7 exact hholder\n        \u00b7 intro t ht\n          change some token = some t at ht\n          injection ht with htok\n          subst t\n          exact hholder token hdone.2\n      \u00b7 rw [if_neg hdone]\n        exact \u27e8hholder, hresult\u27e9\n\ntheorem foldl_invariant (events : List Event) :\n    \u2200 job : Job, Invariant job \u2192 Invariant (events.foldl step job) := by\n  induction events with\n  | nil =>\n      intro job hjob\n      exact hjob\n  | cons ev evs ih =>\n      intro job hjob\n      exact ih (step job ev) (invariant_step job ev hjob)\n\ntheorem solution : Goal := by\n  intro events token hres\n  have hinv : Invariant (events.foldl step ({} : Job)) :=\n    foldl_invariant events {} invariant_init\n  exact hinv.2 token hres\n"
+    }
+   ]
+  },
+  {
+   "task": "sum-append",
+   "attempt": 0,
+   "state": "done",
+   "tries": 1,
+   "reward": 1.0,
+   "reason": "passed",
+   "seconds": 8.707596696999872,
+   "finished": 1798243115.5306857,
+   "tokens_in": 235,
+   "tokens_out": 1167,
+   "answers": [
+    {
+     "Submission.lean": "import Task\n\ntheorem solution : Goal := by\n  intro xs ys\n  induction xs with\n  | nil =>\n      exact (Nat.zero_add (total ys)).symm\n  | cons x xs ih =>\n      change x + total (xs ++ ys) = (x + total xs) + total ys\n      rw [ih]\n      exact (Nat.add_assoc x (total xs) (total ys)).symm\n"
+    }
+   ]
+  },
+  {
+   "task": "sum-append",
+   "attempt": 1,
+   "state": "done",
+   "tries": 1,
+   "reward": 0.0,
+   "reason": "failed",
+   "seconds": 2.258529750999969,
+   "finished": 1798243152.795167,
+   "tokens_in": 235,
+   "tokens_out": 1367,
+   "answers": [
+    {
+     "Submission.lean": "import Task\n\ntheorem solution : Goal := by\n  intro xs ys\n  induction xs with\n  | nil =>\n      exact (Nat.zero_add (total ys)).symm\n  | cons x xs ih =>\n      calc\n        total ((x :: xs) ++ ys)\n            = x + total (xs ++ ys) := rfl\n        _   = x + (total xs + total ys) := congrArg (fun n => x + n) ih\n        _   = (x + total xs) + total ys := Nat.add_assoc x (total xs) (total ys)\n"
+    }
+   ]
+  },
+  {
+   "task": "sum-append",
+   "attempt": 2,
+   "state": "done",
+   "tries": 1,
+   "reward": 0.0,
+   "reason": "failed",
+   "seconds": 2.2339829380000538,
+   "finished": 1798243205.3473148,
+   "tokens_in": 235,
+   "tokens_out": 1922,
+   "answers": [
+    {
+     "Submission.lean": "import Task\n\ntheorem solution : Goal := by\n  intro xs ys\n  induction xs with\n  | nil =>\n    exact (Nat.zero_add (total ys)).symm\n  | cons x xs ih =>\n    rw [ih]\n    exact (Nat.add_assoc x (total xs) (total ys)).symm\n"
+    }
+   ]
+  },
+  {
+   "task": "sum-append",
+   "attempt": 3,
+   "state": "done",
+   "tries": 1,
+   "reward": 0.0,
+   "reason": "failed",
+   "seconds": 2.495885848999933,
+   "finished": 1798243283.911195,
+   "tokens_in": 235,
+   "tokens_out": 1366,
+   "answers": [
+    {
+     "Submission.lean": "import Task\n\ntheorem solution : Goal := by\n  intro xs ys\n  induction xs with\n  | nil =>\n      rfl\n  | cons x xs ih =>\n      have h\u2081 : total ((x :: xs) ++ ys) = x + total (xs ++ ys) := rfl\n      have h\u2082 : total (x :: xs) = x + total xs := rfl\n      rw [h\u2081, h\u2082, ih, Nat.add_assoc]\n"
+    }
+   ]
+  },
+  {
+   "task": "sum-append",
+   "attempt": 4,
+   "state": "done",
+   "tries": 1,
+   "reward": 1.0,
+   "reason": "passed",
+   "seconds": 9.131826433000015,
+   "finished": 1798243362.0840278,
+   "tokens_in": 235,
+   "tokens_out": 2341,
+   "answers": [
+    {
+     "Submission.lean": "import Task\n\ntheorem solution : Goal := by\n  intro xs\n  induction xs with\n  | nil =>\n      intro ys\n      calc\n        total ([] ++ ys) = total ys := rfl\n        _ = 0 + total ys := (Nat.zero_add (total ys)).symm\n        _ = total [] + total ys := rfl\n  | cons x xs ih =>\n      intro ys\n      calc\n        total ((x :: xs) ++ ys)\n            = x + total (xs ++ ys) := rfl\n        _ = x + (total xs + total ys) := by rw [ih ys]\n        _ = (x + total xs) + total ys := by rw [\u2190 Nat.add_assoc]\n        _ = total (x :: xs) + total ys := rfl\n"
+    }
+   ]
+  }
+ ]
+}

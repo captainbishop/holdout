@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/banner.svg" alt="Holdout. Run the code a model wrote and verify every claim in real time. Over five attempts at six tasks, Qwen3.5 9B averages 63% against 17% for Qwen3 8B, and the gate says it can ship" width="100%">
+  <img src="docs/banner.svg" alt="Holdout. Run the code a model wrote and verify every claim in real time. Over five attempts at 14 tasks, DeepSeek V4.1 Flash 1214 averages 71% against 77% for 1017, and the gate holds it back for two regressions" width="100%">
 </p>
 
 <p align="center">
@@ -40,9 +40,42 @@ Tasks use [Harbor](https://www.harborframework.com/docs/tasks)'s folder format. 
 
 ## Real runs
 
+### DeepSeek V4.1 Flash 1017 and 1214 on Fireworks
+
+Could you move from DeepSeek V4.1 Flash 1017 to the newer 1214, which costs half as much per token? Each model got five attempts at all 14 tasks in `suites`, over three runs: [starter](https://github.com/captainbishop/holdout/actions/runs/51858894776), [projects](https://github.com/captainbishop/holdout/actions/runs/51866202390) and [Lean](https://github.com/captainbishop/holdout/actions/runs/51866192859).
+
+| Suite | Task | 1017 | 1214 |
+| --- | --- | --- | --- |
+| `starter` | `base58-check` | 5/5 | 5/5 |
+| `starter` | `merge-slots` | 5/5 | 5/5 |
+| `starter` | `retry-after` | 4/5 | 4/5 |
+| `starter` | `rollback-order` | 5/5 | 5/5 |
+| `starter` | `sol-amounts` | 5/5 | 5/5 |
+| `starter` | `window-limit` | 5/5 | 5/5 |
+| `projects` | `event-log` | 5/5 | 4/5 |
+| `projects` | `flaky-service` | 5/5 | 5/5 |
+| `projects` | `split-bill` | 5/5 | 5/5 |
+| `lean` | `fee-split` | 0/5 | 2/5 |
+| `lean` | `insertion-sort` | 0/5 | 0/5 |
+| `lean` | `run-length` | 4/5 | 1/5 |
+| `lean` | `stale-worker` | 1/5 | 2/5 |
+| `lean` | `sum-append` | 5/5 | 2/5 |
+| | Average | 77% | 71% |
+
+The gate says HOLD. Given only the six starter tasks it says SHIP, because they're too easy to tell the two apart.
+
+- `sum-append` fell from 5/5 to 2/5. If the models were equally good, a drop that big would happen 8% of the time. Lean rejected the three failed proofs for three different reasons.
+- `event-log` fell from 5/5 to 4/5 because one of 1214's answers was an empty file. That could easily be chance, at 50%.
+- `run-length` fell from 4/5 to 1/5. 1017 had already failed it once, so that alone wouldn't block a release.
+- `fee-split` and `stale-worker` went up, but doing better there doesn't make up for a regression.
+
+On the projects and proofs, 1214 wrote 301,000 tokens and 1017 wrote 549,000. At Fireworks' standard prices in December 2026, that's $0.18 against $0.66.
+
+A reply could use up to 16,384 tokens in the starter suite and 32,768 in the others. 1017 ran out four times, and those count as failures.
+
 ### Qwen3 8B and Qwen3.5 9B on GitHub's free machine
 
-The numbers in the banner come from [this run](https://github.com/captainbishop/holdout/actions/runs/51807026234). It gave Qwen3 8B and Qwen3.5 9B five attempts at each task in `suites/starter`. Both were 4-bit versions with thinking turned off, running in llama.cpp on the free machine GitHub gives public repositories, which has four CPUs and no GPU. It took 67 minutes.
+[This run](https://github.com/captainbishop/holdout/actions/runs/51807026234) needs no API key. It gave Qwen3 8B and Qwen3.5 9B five attempts at each task in `suites/starter`. Both were 4-bit versions with thinking turned off, running in llama.cpp on the free machine GitHub gives public repositories, which has four CPUs and no GPU. It took 67 minutes.
 
 | Task | Qwen3 8B | Qwen3.5 9B |
 | --- | --- | --- |
@@ -56,33 +89,17 @@ The numbers in the banner come from [this run](https://github.com/captainbishop/
 
 The gate lets the new model through because it still passes `merge-slots`, the one task the old model always passed. A single failure there would have blocked it. Neither model solved `retry-after`: the task gives the current time on its first line, and nine of the ten answers read the computer's clock instead.
 
-### DeepSeek V4.1 Flash 1017 and 1214 on Fireworks
-
-[This run](https://github.com/captainbishop/holdout/actions/runs/51858894776) gave the same tasks to DeepSeek V4.1 Flash 1017 and the newer, cheaper 1214, with five attempts each at Fireworks' default temperature. It took under four minutes.
-
-| Task | 1017 | 1214 |
-| --- | --- | --- |
-| `base58-check` | 5/5 | 5/5 |
-| `merge-slots` | 5/5 | 5/5 |
-| `retry-after` | 4/5 | 4/5 |
-| `rollback-order` | 5/5 | 5/5 |
-| `sol-amounts` | 5/5 | 5/5 |
-| `window-limit` | 5/5 | 5/5 |
-| Average | 97% | 97% |
-
-The gate lets 1214 through because it passed every attempt at the five tasks 1017 always passed. Each model missed `retry-after` once: 1017 used up its 16,384 tokens before it finished, and 1214 printed `007` where the answer was `7`. That doesn't show the two are equally good. With only six tasks and no change on any of them, the 95% interval still runs from -46% to +46%.
-
 ### Check the results
 
 `results/` has a folder for each model, with one file for each suite. Every answer is in there, so you can check the tables yourself:
 
 ```bash
-holdout gate results/qwen3-8b results/qwen3.5-9b                 # compare two models
-holdout verify suites/starter results/qwen3.5-9b/starter.json    # grade the answers again
-gh attestation verify results/qwen3.5-9b/starter.json --repo captainbishop/holdout
+holdout gate results/deepseek-v4p1-flash-1017 results/deepseek-v4p1-flash-1214    # judge all three suites together
+holdout verify suites/lean results/deepseek-v4p1-flash-1214/lean.json             # grade the answers again
+gh attestation verify results/deepseek-v4p1-flash-1214/lean.json --repo captainbishop/holdout
 ```
 
-The last command checks GitHub's signature, which shows that the file came out of a workflow in this repository and hasn't been edited since. The tests check all four signatures and grade all 120 attempts again on every push.
+The last command checks GitHub's signature, which shows that the file came out of a workflow in this repository and hasn't been edited since. The tests check all eight signatures and grade all 200 attempts again on every push.
 
 ## Try it
 
