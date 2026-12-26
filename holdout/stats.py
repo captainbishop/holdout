@@ -5,15 +5,31 @@ from __future__ import annotations
 import random
 from collections import defaultdict
 from dataclasses import dataclass, field
+from math import comb
 
 
-def rates(run: dict) -> dict[str, float]:
-    """Pass rate per task over finished attempts."""
+def _passes(run: dict) -> dict[str, list[bool]]:
+    """Whether each finished attempt passed, by task."""
     seen = defaultdict(list)
     for job in run["jobs"]:
         if job["state"] == "done":
             seen[job["task"]].append(job["reward"] == 1)
-    return {task: sum(got) / len(got) for task, got in seen.items()}
+    return seen
+
+
+def rates(run: dict) -> dict[str, float]:
+    """Pass rate per task over finished attempts."""
+    return {task: sum(got) / len(got) for task, got in _passes(run).items()}
+
+
+def chance(before: list[bool], after: list[bool]) -> float:
+    """How often a drop at least this big would happen if both models were equally good.
+
+    This is Fisher's exact test: deal the same passes and failures out at random, and count
+    how often the candidate gets as few passes as it did.
+    """
+    old, new, passed = len(before), len(after), sum(before) + sum(after)
+    return sum(comb(new, n) * comb(old, passed - n) for n in range(sum(after) + 1)) / comb(old + new, passed)
 
 
 def problems(run: dict) -> list[str]:
@@ -65,6 +81,7 @@ class Verdict:
     regressions: list[tuple[str, float, float]]
     drops: list[tuple[str, float, float]]
     fixes: list[tuple[str, float, float]]
+    chances: dict[str, float]
     blockers: list[str] = field(default_factory=list)
 
 
@@ -92,8 +109,10 @@ def compare(base: dict, candidate: dict) -> Verdict:
     if high < 0:
         blockers.append("the average fell")
     mean = lambda d: sum(d[t] for t in shared) / len(shared)
+    before, after = _passes(base), _passes(candidate)
     return Verdict(
         ship=not blockers, base=mean(a), candidate=mean(b), change=mean(b) - mean(a), low=low, high=high,
         regressions=regressions, drops=[(t, a[t], b[t]) for t in shared if b[t] < a[t] < 1],
-        fixes=[(t, a[t], b[t]) for t in shared if a[t] < b[t]], blockers=blockers,
+        fixes=[(t, a[t], b[t]) for t in shared if a[t] < b[t]],
+        chances={t: chance(before[t], after[t]) for t in shared if b[t] < a[t]}, blockers=blockers,
     )

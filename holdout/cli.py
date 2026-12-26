@@ -181,7 +181,8 @@ def cmd_gate(args) -> int:
         if rows:
             print(f"\n{title}")
             for task, before, after in rows:
-                print(f"  {task}  {pct(before)} to {pct(after)}")
+                likely = f"  ({pct(v.chances[task])} likely if nothing changed)" if task in v.chances else ""
+                print(f"  {task}  {pct(before)} to {pct(after)}{likely}")
     print("\nSHIP" if v.ship else "\nHOLD: " + "; ".join(v.blockers))
     return 0 if v.ship else 1
 

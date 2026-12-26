@@ -43,6 +43,12 @@ def test_a_flaky_baseline_task_is_not_a_regression():
     assert stats.compare(fake({"a": [1, 0], "b": [1, 1]}), fake({"a": [0, 0], "b": [1, 1]})).ship
 
 
+@pytest.mark.parametrize("before,after,expected", [(5, 4, 1 / 2), (5, 2, 1 / 12), (5, 0, 1 / 252), (4, 1, 26 / 252)])
+def test_the_gate_says_how_likely_a_drop_is_by_chance(before, after, expected):
+    old, new = ([1] * n + [0] * (5 - n) for n in (before, after))
+    assert stats.compare(fake({"a": old}), fake({"a": new})).chances == {"a": pytest.approx(expected)}
+
+
 def test_a_falling_average_is_held_back_when_the_baseline_was_never_sure():
     v = stats.compare(fake({t: [1, 1, 1, 1, 0] for t in "abcdef"}), fake({t: [0] * 5 for t in "abcdef"}))
     assert v.high < 0 and v.regressions == []
