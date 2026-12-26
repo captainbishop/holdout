@@ -177,7 +177,7 @@ def cmd_list(args) -> int:
 def cmd_gate(args) -> int:
     v = stats.compare(find(args.client, args.baseline), find(args.client, args.candidate))
     print(f"Baseline   {pct(v.base)}\nCandidate  {pct(v.candidate)}\nChange     {v.change:+.0%} (95% interval {v.low:+.0%} to {v.high:+.0%})")
-    for title, rows in (("Regressions", v.regressions), ("Improved", v.fixes)):
+    for title, rows in (("Regressions", v.regressions), ("Worse, but the baseline failed these too", v.drops), ("Improved", v.fixes)):
         if rows:
             print(f"\n{title}")
             for task, before, after in rows:

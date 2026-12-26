@@ -149,7 +149,7 @@ A worker only takes runs of the exact suite it started with, so the same tests g
 
 A submission that hangs, crashes or floods its output scores zero. If Docker or the model API fails, the job gets up to three tries and is then marked as an error. A submission that still brings the whole sandbox down on the third try scores zero as well. The gate refuses a run with errors, so a missing result can't hide a failure.
 
-The gate also exits 1 if the candidate failed, even once, a task the baseline passed on every attempt. A better average doesn't change that. Intervals are calculated over tasks, because attempts at the same task tend to pass or fail together.
+The gate also exits 1 if the candidate failed, even once, a task the baseline passed on every attempt. A better average doesn't change that. If the average fell and its whole 95% interval is below zero, that blocks the release too. A task that got worse when the baseline had already failed it is listed, but doesn't block a release by itself. Intervals are calculated over tasks, because attempts at the same task tend to pass or fail together.
 
 ## The sandbox
 

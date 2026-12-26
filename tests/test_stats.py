@@ -43,6 +43,17 @@ def test_a_flaky_baseline_task_is_not_a_regression():
     assert stats.compare(fake({"a": [1, 0], "b": [1, 1]}), fake({"a": [0, 0], "b": [1, 1]})).ship
 
 
+def test_a_falling_average_is_held_back_when_the_baseline_was_never_sure():
+    v = stats.compare(fake({t: [1, 1, 1, 1, 0] for t in "abcdef"}), fake({t: [0] * 5 for t in "abcdef"}))
+    assert v.high < 0 and v.regressions == []
+    assert (v.ship, v.blockers) == (False, ["the average fell"])
+
+
+def test_a_drop_that_could_be_chance_is_listed_but_does_not_block():
+    v = stats.compare(fake({"a": [1, 0], "b": [1, 1], "c": [0, 1]}), fake({"a": [0, 0], "b": [1, 1], "c": [0, 1]}))
+    assert v.ship and v.drops == [("a", 0.5, 0.0)]
+
+
 def test_unfinished_runs_cannot_ship():
     good = fake({"a": [1]})
     broken = fake({"a": [1]})

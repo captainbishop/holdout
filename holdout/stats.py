@@ -63,13 +63,18 @@ class Verdict:
     low: float
     high: float
     regressions: list[tuple[str, float, float]]
+    drops: list[tuple[str, float, float]]
     fixes: list[tuple[str, float, float]]
     blockers: list[str] = field(default_factory=list)
 
 
 def compare(base: dict, candidate: dict) -> Verdict:
     """Block a release on any regression: a task the baseline always passed and the
-    candidate failed at least once. A better average doesn't make up for it."""
+    candidate failed at least once. A better average doesn't make up for it.
+
+    A task the baseline sometimes failed can drop by chance, so one of those doesn't block
+    a release. An average that fell by more than chance explains does.
+    """
     if base["suite"] != candidate["suite"]:
         raise ValueError("these runs used different suites, or different versions of one")
     a, b = rates(base), rates(candidate)
@@ -84,8 +89,11 @@ def compare(base: dict, candidate: dict) -> Verdict:
         blockers.append(f"{len(regressions)} regression{'s' * (len(regressions) > 1)}")
     changes = [b[t] - a[t] for t in shared]
     low, high = interval(changes, floor=-1)
+    if high < 0:
+        blockers.append("the average fell")
     mean = lambda d: sum(d[t] for t in shared) / len(shared)
     return Verdict(
         ship=not blockers, base=mean(a), candidate=mean(b), change=mean(b) - mean(a), low=low, high=high,
-        regressions=regressions, fixes=[(t, a[t], b[t]) for t in shared if a[t] < b[t]], blockers=blockers,
+        regressions=regressions, drops=[(t, a[t], b[t]) for t in shared if b[t] < a[t] < 1],
+        fixes=[(t, a[t], b[t]) for t in shared if a[t] < b[t]], blockers=blockers,
     )
